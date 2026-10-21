@@ -113,7 +113,7 @@ def doctor():
 
 
 def parser():
-    p=argparse.ArgumentParser(description=__doc__)
+    p=argparse.ArgumentParser(description=__doc__,epilog="Legacy commands remain available: geometry, capture, waypoint, follow, and plan --anchor.")
     sub=p.add_subparsers(dest='command',required=True)
     sub.add_parser('doctor')
     compare=sub.add_parser('compare');compare.add_argument('run',type=Path)

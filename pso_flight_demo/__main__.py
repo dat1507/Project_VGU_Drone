@@ -74,7 +74,7 @@ def parser():
 
 def main(argv=None):
     arguments = list(sys.argv[1:] if argv is None else argv)
-    if arguments and (arguments[0] in {"doctor", "demo", "compare"} or
+    if arguments and (arguments[0] in {"doctor", "demo", "compare", "--help", "-h"} or
                       (arguments[0] == "plan" and "--anchor" not in arguments)):
         from .e2e import main as e2e_main
         result = e2e_main(arguments)
