@@ -71,7 +71,7 @@ def load_sdf(path, resource_paths=()):
     heading=float(wx.findtext('spherical_coordinates/heading_deg','0'))
     if orientation!='ENU' or heading!=0:raise ValueError('Only zero-heading ENU worlds supported')
     search=[path.parent,*map(Path,resource_paths),*map(Path,filter(None,os.environ.get('GZ_SIM_RESOURCE_PATH','').split(os.pathsep))),
-            Path('/home/phuocdat/PX4-Autopilot/Tools/simulation/gz/models')]
+            Path(os.environ.get('PSO_PX4_ROOT',str(Path.home()/'PX4-Autopilot')))/'Tools/simulation/gz/models']
     resources={}
     def find(uri):
         suffix=uri.removeprefix('model://').removeprefix('file://')

@@ -77,11 +77,13 @@ def plan(args,out):
         try:
             choice,path=select_path(result.path,smooth,not raw_cert['safety_inflated_collision'],
                                   not smooth_cert['safety_inflated_collision'],args.path,args.allow_collisions)
-            route.update(selected_path=choice,executed_waypoints=path.tolist(),
+            route.update(selected_path=choice,selected_waypoints=path.tolist(),
                          feasible=not route[choice]['safety_inflated_collision'])
         except ValueError as exc:route['selection_error']=str(exc)
         for name,points in [('raw',result.path),('smoothed',smooth)]:
             np.savetxt(out/f'{algorithm}_{name}.csv',points,delimiter=',',header='x_enu_m,y_enu_m,z_enu_m',comments='')
+        if route['selected_path'] is not None:
+            np.savetxt(out/f'{algorithm}_selected.csv',route['selected_waypoints'],delimiter=',',header='x_enu_m,y_enu_m,z_enu_m',comments='')
         write_json(out/f'{algorithm}.json',route)
         print(f'{algorithm}: raw={raw_cert["length_m"]:.3f} m inflated_collision={raw_cert["safety_inflated_collision"]}; '
               f'smoothed={smooth_cert["length_m"]:.3f} m inflated_collision={smooth_cert["safety_inflated_collision"]}; selected={route["selected_path"]}',flush=True)
@@ -103,7 +105,7 @@ def doctor():
             gui[key]='PASS'
         except OSError as exc:gui[key]=str(exc)
     return dict(python=platform.python_version(),project=str(ROOT),gazebo=command(['gz','sim','--version']),
-        px4=command(['git','-C','/home/phuocdat/PX4-Autopilot','describe','--tags','--always']),
+        px4=command(['git','-C',os.environ.get('PSO_PX4_ROOT',str(Path.home()/'PX4-Autopilot')),'describe','--tags','--always']),
         ros_distro=os.environ.get('ROS_DISTRO'),ros_jazzy=Path('/opt/ros/jazzy').is_dir(),gui=gui,
         binaries={c:shutil.which(c) for c in ('gz','MicroXRCEAgent','ros2','xwininfo')},
         python_modules={m:importlib.util.find_spec(m) is not None for m in ('sdformat14','numpy','rclpy','px4_msgs')},
@@ -140,7 +142,9 @@ def parser():
             cmd.add_argument('--speed',type=float,default=2.)
             cmd.add_argument('--fps',type=float,default=10.)
             cmd.add_argument('--hold',type=float,default=2.)
+            cmd.add_argument('--markers',action='store_true',help='Show selected polyline in algorithm color during replay')
             cmd.add_argument('--screenshots',action='store_true',help='Capture Gazebo X11 window during replay')
+            cmd.add_argument('--px4-root',type=Path,default=Path(os.environ.get('PSO_PX4_ROOT',str(Path.home()/'PX4-Autopilot'))))
             cmd.add_argument('--px4-timeout',type=float,default=120.)
     return p
 
@@ -160,6 +164,7 @@ def main(argv=None):
     write_json(out/'doctor.json',doctor())
     print(f'OUTPUT={out}',flush=True)
     try:
+        if args.command=='demo':args.resource_path.append(args.px4_root/'Tools/simulation/gz/models')
         world,env,routes=plan(args,out)
         if args.command=='demo':
             from .gazebo_runner import GazeboSession
@@ -167,24 +172,22 @@ def main(argv=None):
             for route in routes:
                 algorithm=route['algorithm']
                 if route['selected_path'] is None:continue
-                try:
-                    if args.mode in ('px4','auto'):
+                if args.mode in ('px4','auto'):
+                    try:
                         if not route['feasible']:raise ValueError('PX4 refuses geometrically infeasible route')
                         from .px4_adapter import execute
                         route['execution']=execute(args,world,env,route,out/algorithm/'px4')
-                        write_json(out/f'{algorithm}.json',route)
-                    if args.mode=='replay' or (args.mode=='auto' and not route['execution']['success'] and args.fallback=='replay'):
-                        with GazeboSession(args.world,out/algorithm/'replay',gui=args.gui) as sim:
-                            route['execution']=sim.replay(route['executed_waypoints'],algorithm,args.speed,args.fps,args.hold,
-                                                         capture if args.screenshots and args.gui else None)
-                except Exception as exc:
-                    route['execution']=dict(mode=args.mode,success=False,error=f'{type(exc).__name__}: {exc}')
+                    except Exception as exc:
+                        route['execution']=dict(mode='px4',success=False,error=f'{type(exc).__name__}: {exc}')
+                    route['px4_attempt']=dict(route['execution'])
                     write_json(out/f'{algorithm}.json',route)
-                    if args.mode=='auto' and args.fallback=='replay':
-                        route['px4_failure']=route['execution']
-                        with GazeboSession(args.world,out/algorithm/'replay',gui=args.gui) as sim:
-                            route['execution']=sim.replay(route['executed_waypoints'],algorithm,args.speed,args.fps,args.hold,
-                                                         capture if args.screenshots and args.gui else None)
+                if args.mode=='replay' or (args.mode=='auto' and not route['execution']['success'] and args.fallback=='replay'):
+                    try:
+                        with GazeboSession(args.world,out/algorithm/'replay',gui=args.gui,view_path=route['selected_waypoints'],resource_paths=args.resource_path) as sim:
+                            route['execution']=sim.replay(route['selected_waypoints'],algorithm,args.speed,args.fps,args.hold,
+                                                         capture if args.screenshots and args.gui else None,markers=args.markers)
+                    except Exception as exc:
+                        route['execution']=dict(mode='replay',success=False,error=f'{type(exc).__name__}: {exc}')
                 write_json(out/f'{algorithm}.json',route)
         okay=all(r['selected_path'] is not None and (args.command=='plan' or r['execution']['success']) for r in routes)
         write_json(out/'summary.json',dict(success=okay,command=args.command,algorithms=[dict(algorithm=r['algorithm'],feasible=r['feasible'],execution=r['execution']) for r in routes]))
