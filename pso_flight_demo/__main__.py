@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 from .artifacts import export_route, load_route, new_directory, write_json_exclusive
 from .frames import FrameAnchor, RESET_FIELDS, first_waypoint, ned_to_enu
@@ -72,7 +73,14 @@ def parser():
 
 
 def main(argv=None):
-    args = parser().parse_args(argv)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments and (arguments[0] in {"doctor", "demo", "compare"} or
+                      (arguments[0] == "plan" and "--anchor" not in arguments)):
+        from .e2e import main as e2e_main
+        result = e2e_main(arguments)
+        if result: raise SystemExit(result)
+        return
+    args = parser().parse_args(arguments)
     if args.command == "geometry":
         world = load_world(args.sdf)
         print(json.dumps(asdict(world), indent=2))
