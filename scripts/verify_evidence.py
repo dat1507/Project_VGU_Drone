@@ -29,7 +29,16 @@ for item in summary['algorithms']:
         assert {176,400,21} <= commands
         assert rows[-1]['armed']=='False'
         assert any(r['armed']=='True' for r in rows)
-        assert execution.get('goal_error_m',0)<.30
+        assert execution['goal_error_m']<.30
+        follow=np.array([[float(r[k]) for k in ('x_enu_m','y_enu_m','z_enu_m')]
+                         for r in rows if r['state'] in ('follow','hover')])
+        waypoints=np.array(route['selected_waypoints'])
+        closest=np.linalg.norm(follow[:,None]-waypoints[None],axis=2).min(axis=0)
+        assert (closest<.30).all(), f'Measured waypoint misses: {closest}'
+        if 'landed' in rows[-1]:assert rows[-1]['landed']=='True'
+        if 'waypoint_arrivals' in execution:
+            assert [a['index'] for a in execution['waypoint_arrivals']]==list(range(len(waypoints)))
+            assert execution['takeoff_observed'] and execution['odometry_samples']>0
     screenshots=list((args.run/alg).rglob('*.png'))
     print(f'{alg}: PASS, {len(rows)} simulator samples, {traveled:.3f} m actual total; '
           f'{len(screenshots)} window captures available (require visual inspection)')

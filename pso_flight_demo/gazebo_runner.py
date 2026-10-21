@@ -6,6 +6,7 @@ accidentally connecting to another simulator or physical flight controller.
 """
 from pathlib import Path
 import csv
+from datetime import datetime, timezone
 import base64
 import json
 import math
@@ -90,6 +91,16 @@ class GazeboSession:
         self.node = None
         self.telemetry = []
         self.cleanup_errors = []
+        self.process_registry = []
+        self.exit_reason = "session_completed"
+
+    def record_process(self, process, args, role):
+        from .process_ownership import identity
+        entry=identity(process.pid)
+        entry.update(role=role,args=list(map(str,args)),started_utc=datetime.now(timezone.utc).isoformat())
+        self.process_registry.append(entry)
+        (self.output/'processes.json').write_text(json.dumps(dict(
+            partition=self.env['GZ_PARTITION'],processes=self.process_registry),indent=2))
 
     def spawn_process(self, args, log, **kwargs):
         handle = (self.output / log).open('w')
@@ -97,6 +108,7 @@ class GazeboSession:
         p = subprocess.Popen(args, stdout=handle, stderr=subprocess.STDOUT,
                              env=self.env, start_new_session=True, **kwargs)
         self.processes.append(p)
+        self.record_process(p,args,Path(log).stem)
         return p
 
     def __enter__(self):
@@ -136,6 +148,7 @@ class GazeboSession:
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=worker_log,text=True,bufsize=1,
                 env=self.env,start_new_session=True)
             self.processes.append(self.worker)
+            self.record_process(self.worker,[sys.executable,"-m","pso_flight_demo.transport_worker"],"transport")
             if self.gui:
                 self.env['QT_QPA_PLATFORM'] = 'xcb'
                 config = Path('/usr/share/gz/gz-sim8/gui/gui.config').read_text()
@@ -234,7 +247,7 @@ class GazeboSession:
                 try:self.request('remove',Entity(name=name+'_path',type=Entity.MODEL))
                 except Exception as exc:self.cleanup_errors.append(str(exc))
 
-    def __exit__(self, *_):
+    def __exit__(self, exc_type=None, exc_value=None, traceback=None):
         for p in reversed(self.processes):
             if p.poll() is None:
                 os.killpg(p.pid,signal.SIGINT)
@@ -251,4 +264,4 @@ class GazeboSession:
         if hasattr(self,'worker'):
             self.worker.stdin.close();self.worker.stdout.close()
         for h in self.handles:h.close()
-        (self.output/'cleanup.json').write_text(json.dumps(dict(owned_processes=[dict(pid=p.pid,exit_code=p.poll()) for p in self.processes],warnings=self.cleanup_errors),indent=2))
+        (self.output/'cleanup.json').write_text(json.dumps(dict(owned_processes=[dict(pid=p.pid,exit_code=p.poll()) for p in self.processes],warnings=self.cleanup_errors,reason=f'{exc_type.__name__}: {exc_value}' if exc_type else self.exit_reason,finished_utc=datetime.now(timezone.utc).isoformat()),indent=2))

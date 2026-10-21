@@ -4,6 +4,7 @@ ROS message timestamps use agent-synchronized system time. Gazebo simulation
 seconds drive arrival holds; monotonic time drives freshness and deadman limits.
 """
 import csv
+from datetime import datetime, timezone
 import json
 import math
 import os
@@ -33,7 +34,8 @@ def execute(config):
         not os.environ.get('GZ_PARTITION','').startswith('pso_')):
         raise RuntimeError('Owned SITL isolation proof failed')
     route=np.array(config['route'],float)
-    records=[];acks=[];commands=[];events=[]
+    records=[];acks=[];commands=[];events=[];arrivals=[]
+    odometry_samples=0;takeoff_observed=False
     truth={};lock=threading.Lock();gz=GzNode()
     def poses(msg):
         for p in msg.pose:
@@ -48,9 +50,13 @@ def execute(config):
     prefix='/'+config['namespace']
     subs=[]
     def receive(key,msg):
+        nonlocal odometry_samples
+        if key=="odometry":odometry_samples+=1
         now=time.monotonic();samples[key]=msg;fresh[key]=now
         if msg.timestamp!=last_timestamp.get(key):advanced[key]=now;last_timestamp[key]=msg.timestamp
-        if key=='ack':acks.append(dict(wall_s=now,command=int(msg.command),result=int(msg.result),timestamp=int(msg.timestamp)))
+        if key=='ack':
+            acks.append(dict(wall_s=now,command=int(msg.command),result=int(msg.result),timestamp=int(msg.timestamp)))
+            print(f'ACK command={msg.command} result={msg.result}',flush=True)
     for key,cls,base in [('position',VehicleLocalPosition,'vehicle_local_position'),('odometry',VehicleOdometry,'vehicle_odometry'),
         ('status',VehicleStatus,'vehicle_status'),('land',VehicleLandDetected,'vehicle_land_detected'),('ack',VehicleCommandAck,'vehicle_command_ack')]:
         subs.append(node.create_subscription(cls,prefix+topic_name('/fmu/out/'+base,cls),lambda m,k=key:receive(k,m),qos))
@@ -102,12 +108,28 @@ def execute(config):
     boxes=[AABB(**b) for b in config['obstacles']]
     collision_env=FlightEnvironment(boxes,[config['bounds'][0][0],config['bounds'][0][1],config['floor_z']-.5],
                                     config['bounds'][1],config['radius'],0.)
-    previous_point=None
+    previous_point=None;last_state=None
+    def status_snapshot(now, **extra):
+        payload=dict(state=state,utc=datetime.now(timezone.utc).isoformat(),wall_s=now-started,
+                     waypoint=index,odometry_samples=odometry_samples,**extra)
+        (out/'flight_status.json').write_text(json.dumps(payload,indent=2))
+        return payload
     try:
         while time.monotonic()-started<config['timeout']+45:
             spin();now=time.monotonic()
+            if state!=last_state:
+                events.append(status_snapshot(now))
+                print(f'STATE_CHANGE {last_state} -> {state}',flush=True);last_state=state
             if state=='readiness':
                 if now-started>45:raise TimeoutError('45 s readiness deadline: '+str({k:now-v for k,v in fresh.items()}))
+                if now-last_log>2:
+                    missing=[k for k in ('position','odometry','status','land') if k not in samples]
+                    p=samples.get('position');s=samples.get('status')
+                    detail=dict(missing=missing,ground_truth=bool(truth),
+                        position_valid=bool(p and p.xy_valid and p.z_valid and p.v_xy_valid and p.v_z_valid),
+                        pre_flight_checks=bool(s and s.pre_flight_checks_pass))
+                    status_snapshot(now,**detail)
+                    print(f'STATE readiness {detail}',flush=True);last_log=now
                 if not all(k in samples for k in ('position','odometry','status','land')) or not truth:continue
                 p=samples['position'];s=samples['status']
                 if s.system_id!=config['instance']+1:raise RuntimeError('Unexpected SITL system id')
@@ -121,8 +143,9 @@ def execute(config):
                 yaw=float(p.heading)
                 (out/'anchor.json').write_text(json.dumps(dict(gazebo_enu=t['point'].tolist(),px4_ned=[p.x,p.y,p.z],
                     offset=offset.tolist(),reset_counters=reset,gazebo_sim_time=t['sim'],dds_timestamp_us=int(p.timestamp)),indent=2))
-                state='warmup';state_wall=now;events.append(dict(state=state,wall_s=now-started));print('STATE warmup',flush=True)
+                state='warmup';state_wall=now;print('STATE warmup',flush=True)
             t=check_fresh();p=samples['position'];s=samples['status'];armed=s.arming_state==s.ARMING_STATE_ARMED
+            takeoff_observed=takeoff_observed or (armed and not samples['land'].landed)
             if s.failsafe:raise RuntimeError('PX4 reports failsafe')
             target=offset+enu_to_ned(route[min(index,len(route)-1)])
             if state in ('warmup','mode','arm','follow','hover'):publish(target)
@@ -131,7 +154,7 @@ def execute(config):
             if previous_point is not None and collision_env.collision_mask([previous_point,t['point']])[0]:
                 raise RuntimeError('Measured vehicle envelope intersects obstacle AABB/bounds')
             previous_point=t['point'].copy()
-            records.append(dict(wall_s=now-started,sim_s=t['sim'],state=state,waypoint=index,armed=armed,
+            records.append(dict(wall_s=now-started,sim_s=t['sim'],state=state,waypoint=index,armed=armed,landed=bool(samples['land'].landed),
                 nav_state=int(s.nav_state),x_enu_m=float(t['point'][0]),y_enu_m=float(t['point'][1]),z_enu_m=float(t['point'][2]),
                 estimator_x=float(actual_enu[0]),estimator_y=float(actual_enu[1]),estimator_z=float(actual_enu[2]),
                 target_x=float(route[min(index,len(route)-1),0]),target_y=float(route[min(index,len(route)-1),1]),
@@ -154,6 +177,10 @@ def execute(config):
                 if now-progress_at>20:raise TimeoutError('Vehicle stalled approaching waypoint')
                 if state=='follow':
                     if distance<.18 and np.linalg.norm(t['point']-route[index])<.30:
+                        arrivals.append(dict(index=index,sim_s=t['sim'],actual_enu=t['point'].tolist(),
+                                             target_enu=route[index].tolist(),estimator_error_m=distance,
+                                             world_error_m=float(np.linalg.norm(t['point']-route[index]))))
+                        print(f'WAYPOINT_ARRIVED {index}/{len(route)-1} error={arrivals[-1]["world_error_m"]:.3f} m',flush=True)
                         if index==len(route)-1:
                             state='hover';hold_since=t['sim'];route_completed=True
                         else:
@@ -164,9 +191,12 @@ def execute(config):
             elif state=='landing':
                 landing_accepted=acked(21)
                 if landing_accepted and samples['land'].landed and not armed:
-                    success=route_completed;break
+                    success=route_completed
+                    events.append(status_snapshot(now,landed=True,armed=False,completed=success))
+                    break
                 if now-state_wall>40:raise TimeoutError('Landing/disarm not confirmed')
             if now-last_log>2:
+                status_snapshot(now,armed=armed,nav_state=int(s.nav_state),actual_enu=t['point'].tolist(),target_error_m=distance)
                 print(f'STATE {state} waypoint {index}/{len(route)-1} target_error={distance:.3f} sim={t["sim"]:.3f}',flush=True);last_log=now
             # Limit publish rate near 20 Hz without using ROS simulated timers.
             time.sleep(.025)
@@ -182,7 +212,8 @@ def execute(config):
     finally:
         result=dict(mode='px4',success=success,px4_flight=success,route_completed=route_completed,
                     status='LANDED_AFTER_ROUTE' if success else 'FAILED',error=failure,measured_samples=len(records),
-                    commands=commands,acknowledgements=acks,events=events)
+                    commands=commands,acknowledgements=acks,events=events,waypoint_arrivals=arrivals,
+                    odometry_samples=odometry_samples,takeoff_observed=takeoff_observed)
         if records:
             with (out/'telemetry.csv').open('w') as f:
                 writer=csv.DictWriter(f,fieldnames=list(records[0]));writer.writeheader();writer.writerows(records)
@@ -202,12 +233,17 @@ def execute(config):
             if hovering:
                 result['goal_hover_enu']=[hovering[-1][k] for k in ('x_enu_m','y_enu_m','z_enu_m')]
                 result['goal_error_m']=float(np.linalg.norm(np.array(result['goal_hover_enu'])-route[-1]))
+        status_snapshot(time.monotonic(),success=success,error=failure,route_completed=route_completed)
         (out/'execution.json').write_text(json.dumps(result,indent=2,allow_nan=False))
         gz.unsubscribe(f'/world/{config["world"]}/pose/info');gcs.close();node.destroy_node();rclpy.shutdown()
     return result
 
 
 def main():
+    if sys.argv[1:] == ['--check-runtime']:
+        from .px4_runtime import check_imports
+        print(json.dumps(check_imports(), indent=2))
+        return 0
     config=json.loads(Path(sys.argv[1]).read_text())
     try:result=execute(config)
     except Exception as exc:

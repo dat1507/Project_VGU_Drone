@@ -9,6 +9,7 @@ import time
 import xml.etree.ElementTree as ET
 from .gazebo_runner import GazeboSession, PX4_ROOT
 from .e2e import write_json
+from .px4_runtime import inspect_runtime, runtime_environment, worker_command
 
 
 def simulation_world(source,output,vehicle_names):
@@ -32,6 +33,13 @@ def execute(args,world,environment,route,output):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False)
     if args.allow_collisions:raise ValueError('Collision-tolerant option is restricted to replay')
     if world.floor_z is None:raise ValueError('PX4 spawning requires a supported horizontal floor')
+    check=inspect_runtime()
+    write_json(output/'runtime.json',check)
+    (output/'preflight.log').write_text(check.get('stdout','')+check.get('stderr',''))
+    if not check['ready']:
+        raise RuntimeError(f"PX4 child runtime unavailable: {check.get('error')}; inspect {output/'runtime.json'}")
+    runtime_settings=runtime_environment()
+    print(f"[{route['algorithm']}] PX4 runtime {check['executable']}; dependencies PASS",flush=True)
     px4_root=args.px4_root.resolve()
     derived=simulation_world(args.world,output,world.vehicle_names)
     instance=random.SystemRandom().randint(40,99)
@@ -45,6 +53,12 @@ def execute(args,world,environment,route,output):
         obstacles=[dict(name=b.name,lower=b.lower,upper=b.upper) for b in world.boxes])
     write_json(output/'flight_config.json',config)
     with GazeboSession(derived,output/'gazebo',gui=args.gui,px4_root=px4_root,view_path=route['selected_waypoints'],resource_paths=[Path(args.world).resolve().parent,*args.resource_path]) as sim:
+        # Keep replay/planning in the caller's venv; only flight subprocesses use ROS Python.
+        _,native_env,_,_=runtime_settings
+        sim.env.update({key:native_env[key] for key in ('PATH','PYTHONPATH') if key in native_env})
+        for key in ('VIRTUAL_ENV','PYTHONHOME','__PYVENV_LAUNCHER__'):
+            sim.env.pop(key,None)
+        if 'PYTHONPATH' not in native_env:sim.env.pop('PYTHONPATH',None)
         sim.env['GZ_SIM_RESOURCE_PATH']+=os.pathsep+str(Path(args.world).resolve().parent)
         from gz.msgs10.entity_factory_pb2 import EntityFactory
         spawn=[*route['start'][:2],world.floor_z+.24]
@@ -64,24 +78,35 @@ def execute(args,world,environment,route,output):
         px4=sim.spawn_process([str(binary),'-i',str(instance),'-d','-w',str(runtime),str(px4_root/'build/px4_sitl_default/etc')], 'px4.log',cwd=runtime)
         config['px4_pid']=px4.pid;config['px4_binary']=str(binary)
         write_json(output/'flight_config.json',config)
-        # Fixed installation paths, no interpolation of user strings into shell code.
-        worker=sim.spawn_process(['bash','-c',
-            'source "$1" && source "$2" && exec python3 -m pso_flight_demo.px4_worker "$3"',
-            'pso_worker',os.environ.get('PSO_ROS_SETUP','/opt/ros/jazzy/setup.bash'),
-            os.environ.get('PSO_PX4_ROS_SETUP',str(Path.home()/'ros2_px4_ws/install/setup.bash')),str(output/'flight_config.json')],'offboard.log',cwd=Path(__file__).resolve().parents[1])
+        worker=sim.spawn_process(worker_command(runtime_settings,output/'flight_config.json'),
+                                 'offboard.log',cwd=Path(__file__).resolve().parents[1])
+        console=(sim.output/'offboard.log').open()
+        sim.handles.append(console)
         deadline=time.monotonic()+args.px4_timeout+70
         last_capture=time.monotonic()
+        print(f"[{route['algorithm']}] PX4 PID={px4.pid}, DDS port={port}, domain={domain}; waiting for odometry",flush=True)
         while worker.poll() is None and time.monotonic()<deadline:
-            if px4.poll() is not None:raise RuntimeError('PX4 exited; inspect px4.log')
-            if agent.poll() is not None:raise RuntimeError('DDS agent exited; inspect xrce_agent.log')
+            if px4.poll() is not None:raise RuntimeError(f'PX4 exited with code {px4.returncode}; inspect {sim.output/"px4.log"}')
+            if agent.poll() is not None:raise RuntimeError(f'DDS agent exited with code {agent.returncode}; inspect {sim.output/"xrce_agent.log"}')
             if args.gui and args.screenshots and time.monotonic()-last_capture>10:
                 from .screenshot import capture
                 try:capture(output/f"px4_{int(time.monotonic())}.png")
                 except Exception as exc:
                     with (output/"screenshot_errors.log").open("a") as file:file.write(str(exc)+"\n")
                 last_capture=time.monotonic()
+            for line in console.readlines():print(f"[{route['algorithm']}] {line.rstrip()}",flush=True)
             time.sleep(.2)
+        for line in console.readlines():print(f"[{route['algorithm']}] {line.rstrip()}",flush=True)
+        console.close()
         if worker.poll() is None:raise TimeoutError('Offboard worker exceeded total deadline')
         result=output/'execution.json'
         if not result.exists():raise RuntimeError('Offboard worker produced no result; inspect offboard.log')
-        return json.loads(result.read_text())
+        execution=json.loads(result.read_text())
+        execution['worker_exit_code']=worker.returncode
+        execution['runtime']=str(output/'runtime.json')
+        if worker.returncode!=0:
+            execution['success']=False
+            execution['error']=execution.get('error') or f'Offboard worker exited {worker.returncode}'
+        sim.exit_reason='flight_completed' if execution['success'] else 'flight_failed: '+str(execution.get('error'))
+        write_json(result,execution)
+        return execution

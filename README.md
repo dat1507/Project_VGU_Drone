@@ -50,6 +50,8 @@ PX4 refuses an infeasible route or the collision-tolerant option. `--mode auto -
 
 ## PX4 physics flight
 
+For the tested virtualenv workflow, failure diagnosis, live DDS checks and safe cleanup, see [the Vietnamese PX4 SITL guide](PX4_SITL_GUIDE_VI.md). The ROS worker uses an explicit system interpreter and preflight dependency check; the outer planner/replay interpreter remains in your activated environment. `python3 -m pso_flight_demo doctor --px4` checks that actual worker runtime.
+
 The installed PX4 build, X500 models, MicroXRCEAgent and matching workspace `px4_msgs` are reused. The adapter sources the ROS workspaces in its own child process, so the outer terminal need not be sourced. Verified warehouse command:
 
 ```bash

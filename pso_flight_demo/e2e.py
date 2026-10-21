@@ -10,6 +10,7 @@ from pathlib import Path
 import platform
 import shutil
 import socket
+import sys
 import subprocess
 import time
 import uuid
@@ -115,7 +116,7 @@ def doctor():
 def parser():
     p=argparse.ArgumentParser(description=__doc__,epilog="Legacy commands remain available: geometry, capture, waypoint, follow, and plan --anchor.")
     sub=p.add_subparsers(dest='command',required=True)
-    sub.add_parser('doctor')
+    doc=sub.add_parser('doctor');doc.add_argument('--px4',action='store_true',help='Check the actual sourced ROS/PX4 worker runtime without starting simulation')
     compare=sub.add_parser('compare');compare.add_argument('run',type=Path)
     for name in ('plan','demo'):
         cmd=sub.add_parser(name)
@@ -151,7 +152,14 @@ def parser():
 
 def main(argv=None):
     args=parser().parse_args(argv)
-    if args.command=='doctor':print(json.dumps(doctor(),indent=2));return 0
+    if args.command=='doctor':
+        result=doctor()
+        result.update(executable=sys.executable,virtualenv=os.environ.get('VIRTUAL_ENV'))
+        if args.px4:
+            from .px4_runtime import inspect_runtime
+            result['px4_runtime']=inspect_runtime()
+        print(json.dumps(result,indent=2))
+        return 2 if args.px4 and not result['px4_runtime']['ready'] else 0
     if args.command=='compare':
         for f in sorted(args.run.glob('*.json')):
             r=json.loads(f.read_text())
@@ -189,8 +197,13 @@ def main(argv=None):
                     except Exception as exc:
                         route['execution']=dict(mode='replay',success=False,error=f'{type(exc).__name__}: {exc}')
                 write_json(out/f'{algorithm}.json',route)
+                execution=route['execution']
+                print(f"[{algorithm}] {'PASS' if execution['success'] else 'FAIL'} mode={execution['mode']} "
+                      f"status={execution.get('status','')} error={execution.get('error')}",flush=True)
+                print(f"[{algorithm}] Evidence: {out/algorithm}",flush=True)
         okay=all(r['selected_path'] is not None and (args.command=='plan' or r['execution']['success']) for r in routes)
         write_json(out/'summary.json',dict(success=okay,command=args.command,algorithms=[dict(algorithm=r['algorithm'],feasible=r['feasible'],execution=r['execution']) for r in routes]))
+        print(f"{'PASS' if okay else 'FAIL'}: {args.command}; summary={out/'summary.json'}",flush=True)
         return 0 if okay else 2
     except Exception as exc:
         write_json(out/'failure.json',dict(success=False,error=f'{type(exc).__name__}: {exc}'))
