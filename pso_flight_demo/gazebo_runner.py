@@ -6,10 +6,14 @@ accidentally connecting to another simulator or physical flight controller.
 """
 from pathlib import Path
 import csv
+import base64
 import json
 import math
 import os
+import re
 import signal
+import select
+import sys
 import subprocess
 import threading
 import time
@@ -18,7 +22,7 @@ import xml.etree.ElementTree as ET
 
 import numpy as np
 
-PX4_ROOT = Path('/home/phuocdat/PX4-Autopilot')
+PX4_ROOT = Path(os.environ.get('PSO_PX4_ROOT',str(Path.home()/'PX4-Autopilot')))
 
 
 def drone_sdf(name, color='1 0.4 0.05 1'):
@@ -48,8 +52,24 @@ def drone_sdf(name, color='1 0.4 0.05 1'):
     return ET.tostring(model, encoding='unicode')
 
 
+def marker_sdf(name,path,color):
+    root=ET.Element('sdf',version='1.9');model=ET.SubElement(root,'model',name=name)
+    ET.SubElement(model,'static').text='true';link=ET.SubElement(model,'link',name='route')
+    for i,(a,b) in enumerate(zip(path,path[1:])):
+        a,b=np.array(a),np.array(b);delta=b-a;distance=float(np.linalg.norm(delta))
+        if distance<1e-9:continue
+        visual=ET.SubElement(link,'visual',name=f'segment_{i}')
+        midpoint=(a+b)/2;yaw=math.atan2(delta[1],delta[0]);pitch=-math.atan2(delta[2],np.linalg.norm(delta[:2]))
+        ET.SubElement(visual,'pose').text=' '.join(map(str,[*midpoint,0,pitch,yaw]))
+        geometry=ET.SubElement(visual,'geometry');box=ET.SubElement(geometry,'box')
+        ET.SubElement(box,'size').text=f'{distance} .035 .035'
+        material=ET.SubElement(visual,'material')
+        ET.SubElement(material,'ambient').text=color;ET.SubElement(material,'diffuse').text=color
+    return ET.tostring(root,encoding='unicode')
+
+
 class GazeboSession:
-    def __init__(self, world, output, gui=False, px4_root=PX4_ROOT):
+    def __init__(self, world, output, gui=False, px4_root=PX4_ROOT, view_path=None, resource_paths=()):
         self.world = Path(world).resolve()
         self.output = Path(output).resolve()
         self.output.mkdir(parents=True, exist_ok=True)
@@ -59,14 +79,17 @@ class GazeboSession:
                         GZ_HOMEDIR=str(self.output / 'gz_home'),
                         XDG_CACHE_HOME=str(self.output / 'cache'),
                         GZ_LOG_PATH=str(self.output / 'gz_logs'), DCONF_BACKEND='memory')
-        resources = [str(self.world.parent), str(px4_root / 'Tools/simulation/gz/models')]
+        resources = [str(self.world.parent), str(px4_root / 'Tools/simulation/gz/models'),*map(str,resource_paths)]
+        self.env['GZ_SIM_SYSTEM_PLUGIN_PATH'] = os.pathsep.join([str(px4_root/'build/px4_sitl_default/src/modules/simulation/gz_plugins'),self.env.get('GZ_SIM_SYSTEM_PLUGIN_PATH','')])
         self.env['GZ_SIM_RESOURCE_PATH'] = os.pathsep.join(resources + [self.env.get('GZ_SIM_RESOURCE_PATH','')])
         self.gui = gui
+        self.view_path = view_path
         self.processes, self.handles = [], []
         self.positions = {}
         self.lock = threading.Lock()
         self.node = None
         self.telemetry = []
+        self.cleanup_errors = []
 
     def spawn_process(self, args, log, **kwargs):
         handle = (self.output / log).open('w')
@@ -81,7 +104,15 @@ class GazeboSession:
         self.previous_partition = os.environ.get('GZ_PARTITION')
         os.environ['GZ_PARTITION'] = self.env['GZ_PARTITION']
         try:
-            self.server = self.spawn_process(['gz','sim','-s','-r',str(self.world)], 'gazebo_server.log')
+            tree=ET.parse(self.world);world=tree.getroot().find('world')
+            plugins={p.get('name','').split('::')[-1] for p in world.findall('plugin')}
+            missing={'Physics':'physics','UserCommands':'user-commands','SceneBroadcaster':'scene-broadcaster'}
+            missing={k:v for k,v in missing.items() if k not in plugins}
+            runtime_world=self.world
+            if missing:
+                for name,file in missing.items():ET.SubElement(world,'plugin',name='gz::sim::systems::'+name,filename=f'gz-sim-{file}-system')
+                runtime_world=self.output/'runtime_world.sdf';tree.write(runtime_world,encoding='unicode')
+            self.server = self.spawn_process(['gz','sim','-s','-r',str(runtime_world)], 'gazebo_server.log')
             from gz.transport13 import Node
             from gz.msgs10.pose_v_pb2 import Pose_V
             self.node = Node()
@@ -100,12 +131,22 @@ class GazeboSession:
                 time.sleep(.1)
             else:
                 raise TimeoutError('Gazebo create service not ready in 30 s')
+            worker_log=(self.output/'transport.log').open('w');self.handles.append(worker_log)
+            self.worker=subprocess.Popen([sys.executable,'-m','pso_flight_demo.transport_worker'],
+                stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=worker_log,text=True,bufsize=1,
+                env=self.env,start_new_session=True)
+            self.processes.append(self.worker)
             if self.gui:
                 self.env['QT_QPA_PLATFORM'] = 'xcb'
                 config = Path('/usr/share/gz/gz-sim8/gui/gui.config').read_text()
                 config = config.replace('show_again="true"','show_again="false"')
-                config = config.replace('<camera_pose>-6 0 6 0 0.5 0</camera_pose>',
-                                        '<camera_pose>15 -20 22 0 0.72 2.15</camera_pose>')
+                points=np.array(self.view_path if self.view_path is not None else [[0,0,2],[3,3,3]],float)
+                center=(points.min(0)+points.max(0))/2
+                distance=max(7.,float(np.ptp(points,axis=0)[:2].max())*1.15)
+                camera=f'{center[0]} {center[1]-distance} {center[2]+distance*.85} 0 0.705 1.5708'
+                config=re.sub(r'<camera_pose>.*?</camera_pose>',f'<camera_pose>{camera}</camera_pose>',config)
+                config=re.sub(r'<plugin filename="ComponentInspector".*?</plugin>', '',config,flags=re.S)
+                config=re.sub(r'<plugin filename="EntityTree".*?</plugin>', '',config,flags=re.S)
                 gui_config=self.output/'gui.config';gui_config.write_text(config)
                 self.gui_process = self.spawn_process(['gz','sim','-g','--gui-config',str(gui_config)], 'gazebo_gui.log')
                 time.sleep(5)
@@ -118,14 +159,16 @@ class GazeboSession:
             raise
 
     def request(self, suffix, req, reply='Boolean', timeout=4000):
-        from google.protobuf.text_format import MessageToString
-        cmd = ['/usr/libexec/gz/transport13/gz-transport-service', '-s', f'/world/{self.name}/{suffix}',
-               '--reqtype', req.DESCRIPTOR.full_name, '--reptype', 'gz.msgs.'+reply,
-               '--timeout', str(timeout), '--req', MessageToString(req, as_one_line=True)]
-        r = subprocess.run(cmd, env=self.env, capture_output=True, text=True, timeout=timeout/1000+2)
-        if r.returncode or (reply == 'Boolean' and 'data: true' not in r.stdout):
-            raise RuntimeError(f'Gazebo {suffix} failed: {r.stdout} {r.stderr}')
-        return r.stdout
+        payload=dict(service=f'/world/{self.name}/{suffix}',module=req.__class__.__module__,
+                     **{'class':req.__class__.__name__},request=base64.b64encode(req.SerializeToString()).decode(),
+                     reply=reply,timeout=timeout)
+        self.worker.stdin.write(json.dumps(payload)+'\n');self.worker.stdin.flush()
+        if not select.select([self.worker.stdout],[],[],timeout/1000+3)[0]:
+            raise TimeoutError(f'Gazebo {suffix} request worker stalled')
+        result=json.loads(self.worker.stdout.readline())
+        if not result['ok'] or (reply=='Boolean' and 'data: true' not in result.get('body','')):
+            raise RuntimeError(f'Gazebo {suffix} failed: {result}')
+        return result['body']
 
     def create_drone(self, name, color):
         from gz.msgs10.entity_factory_pb2 import EntityFactory
@@ -148,13 +191,17 @@ class GazeboSession:
             time.sleep(.01)
         raise TimeoutError(f'No measured pose confirmation for {name} at {target}')
 
-    def replay(self, path, algorithm='known_good', speed=2., fps=10., hold=1., screenshot=None):
+    def replay(self, path, algorithm='known_good', speed=2., fps=10., hold=1., screenshot=None, markers=False):
         from .visualization.raw_pso_gazebo import Route, timeline
         from gz.msgs10.entity_pb2 import Entity
         route = Route(algorithm, tuple(map(tuple,path)), {})
         frames = timeline(route, speed=speed, fps=fps, hold=hold)
         name = 'pso_replay_' + algorithm
-        self.create_drone(name, '1 0.4 0.05 1' if algorithm != 'enhanced' else '0.05 0.7 1 1')
+        color='1 0.4 0.05 1' if algorithm != 'enhanced' else '0.05 0.7 1 1'
+        self.create_drone(name,color)
+        if markers:
+            from gz.msgs10.entity_factory_pb2 import EntityFactory
+            self.request('create',EntityFactory(name=name+'_path',sdf=marker_sdf(name+'_path',path,color),allow_renaming=False))
         records = []
         began = time.monotonic()
         try:
@@ -181,7 +228,11 @@ class GazeboSession:
             if records:
                 with (self.output/f'{algorithm}_replay_telemetry.csv').open('w') as file:
                     writer=csv.DictWriter(file,fieldnames=list(records[0]));writer.writeheader();writer.writerows(records)
-            self.request('remove',Entity(name=name,type=Entity.MODEL))
+            try:self.request('remove',Entity(name=name,type=Entity.MODEL))
+            except Exception as exc:self.cleanup_errors.append(str(exc))
+            if markers:
+                try:self.request('remove',Entity(name=name+'_path',type=Entity.MODEL))
+                except Exception as exc:self.cleanup_errors.append(str(exc))
 
     def __exit__(self, *_):
         for p in reversed(self.processes):
@@ -197,4 +248,7 @@ class GazeboSession:
             self.node.unsubscribe(f'/world/{self.name}/pose/info')
         if getattr(self,'previous_partition',None) is None: os.environ.pop('GZ_PARTITION',None)
         else: os.environ['GZ_PARTITION']=self.previous_partition
+        if hasattr(self,'worker'):
+            self.worker.stdin.close();self.worker.stdout.close()
         for h in self.handles:h.close()
+        (self.output/'cleanup.json').write_text(json.dumps(dict(owned_processes=[dict(pid=p.pid,exit_code=p.poll()) for p in self.processes],warnings=self.cleanup_errors),indent=2))
