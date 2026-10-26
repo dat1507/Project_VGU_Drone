@@ -1,0 +1,94 @@
+{
+  "resource_policy": "Offline inline Sun/Ground Plane; application owns the only execution X500",
+  "worlds": [
+    {
+      "source": "/home/phuocdat/Documents/VGU_Project_Drone/obstacle_world.sdf",
+      "source_sha256": "686611f283a1a41a1392a99266c8933486390615e6190e81f12ec11ff6fb50a9",
+      "validated_file": "obstacle_world_validated.sdf",
+      "validated_sha256": "5f05344cd7107b6292da04333be7affc23b061cf06947bc0bf3006de70f6d13d",
+      "world_name": "default",
+      "sdf_version": "1.9",
+      "preserved_static_models": [
+        "obstacle_pillar_1",
+        "obstacle_pillar_2"
+      ],
+      "static_model_sha256": {
+        "obstacle_pillar_1": "f7e3954e72d1faadd6b2de6139c531a1128fa5febe7cd886c0419f27982d414e",
+        "obstacle_pillar_2": "7a6890d857270edda8f594e2a3f323b73d509a43b643cc9ae0d91bdc387a11f9"
+      },
+      "static_models_preserved": true,
+      "removed_execution_vehicles": [
+        {
+          "name": "x500_0",
+          "uri": "model://x500",
+          "pose": "0 0 0.2 0 0 0",
+          "role": "local PX4 model://x500 execution vehicle; installed sensors and motor model verified"
+        }
+      ],
+      "changes": [
+        "Remove execution-vehicle include only; planner/replay environment is airframe-free, owned PX4 spawns local model://x500",
+        "Inline cached OpenRobotics Sun/3 directional light unchanged: /home/phuocdat/.gz/fuel/fuel.gazebosim.org/openrobotics/models/sun/3/model.sdf",
+        "Inline cached OpenRobotics Ground Plane/5 unchanged, including 100x100 plane and friction: /home/phuocdat/.gz/fuel/fuel.gazebosim.org/openrobotics/models/ground plane/5/model.sdf",
+        "Add standard Physics/UserCommands/SceneBroadcaster for standalone Gazebo loading; no physics parameters changed"
+      ]
+    },
+    {
+      "source": "/home/phuocdat/Documents/VGU_Project_Drone/sparse_world.sdf",
+      "source_sha256": "2ef0124500bdda6fc1781d323faea77a0e7e9d3e2db83c0c25f2496e0db82d37",
+      "validated_file": "sparse_world_validated.sdf",
+      "validated_sha256": "cda5c7deccea20b4e8fa42ee08a3a715623094c918358c4c45970f1d271b83b3",
+      "world_name": "warehouse_world",
+      "sdf_version": "1.10",
+      "preserved_static_models": [
+        "white_floor",
+        "wall_north",
+        "wall_south",
+        "wall_east",
+        "wall_west",
+        "mid_wall_left",
+        "mid_wall_right",
+        "mid_vertical_top",
+        "mid_vertical_upper",
+        "mid_vertical_lower",
+        "mid_vertical_bottom",
+        "shelf_red",
+        "shelf_blue",
+        "shelf_green",
+        "shelf_yellow"
+      ],
+      "static_model_sha256": {
+        "white_floor": "aafe1d02fa9f6e8a92a88d924c144680ba9b2f6cdfcd6278d982b1fa5252ae9d",
+        "wall_north": "6e661473c4215e5689ab2daf0531eec2d9786ed9d0415e35dd0077fff97a57a1",
+        "wall_south": "4bb4bc7af7e658d3efca2a42f5683c04f3a989f1dc8fd2a222e145f5a9d97b3d",
+        "wall_east": "417eea5831aef11bafb7504237ad5a102f74f58a18fd8d4da403b3c2e30282d1",
+        "wall_west": "319f68c73187764e009007a0818d5c2281ea572bd55a22ed060787ed12ffb862",
+        "mid_wall_left": "35317653700be327bb8269fd81700750fbe749e83baed8b1d1802ba567ebe250",
+        "mid_wall_right": "f9c91d1cdee0f3d8691d32c357f2ca125025ad2df6b9aef5365182387630e1ec",
+        "mid_vertical_top": "4a974de075db735bf07f3815035e1bdf86ce0dc753a2aec8c207adbb91d1d1a1",
+        "mid_vertical_upper": "7c8210e6312b3185a9e48a6055512a57f98e373ee6866aabd1916c125fb74810",
+        "mid_vertical_lower": "bbc9c68065d798af80b79e5971741ba4906fbfe28d5dd7bbf90ecf04939fdd78",
+        "mid_vertical_bottom": "f23b1cc6d2a2b77ebb63c08d66530b44141739d40810052946693970b583e453",
+        "shelf_red": "dce50a663b127d40f94145d9075494a288377d505825784cbce72aa176997362",
+        "shelf_blue": "033541dfae15d9bd2f44699cffa8d7bff866f49334eef959a4a85e554de8a520",
+        "shelf_green": "973dfe57c866c0fbc84a2dbbf500719ec3c9bc54a04472907e0d01a817143762",
+        "shelf_yellow": "8fca8348ac21a3e9fc4226be45af2621a81914952a9f0dfeb87eb4eecd355023"
+      },
+      "static_models_preserved": true,
+      "removed_execution_vehicles": [
+        {
+          "name": "x500",
+          "uri": "file:///home/vboxuser/.gz/fuel/fuel.gazebosim.org/rrobertson/models/x500/1",
+          "pose": "-11.741300836980269 4.3117265028794103 0.23999999999999999 0 0 0",
+          "role": "source execution vehicle; original missing Fuel X500 internals cannot be verified"
+        }
+      ],
+      "changes": [
+        "Remove execution-vehicle include only; planner/replay environment is airframe-free, owned PX4 spawns local model://x500"
+      ]
+    }
+  ],
+  "embedded_assets": {
+    "/home/phuocdat/.gz/fuel/fuel.gazebosim.org/openrobotics/models/sun/3/model.sdf": "b10a6631cfac7340ad09c2fdfeb6d950afd3ec4daf1e7d0262c14adcf612d15a",
+    "/home/phuocdat/.gz/fuel/fuel.gazebosim.org/openrobotics/models/ground plane/5/model.sdf": "73be59778d84e631dd0996a0adc461af5e4c8717b93da7ee9151b9ae43e3ca25"
+  }
+}

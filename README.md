@@ -110,3 +110,9 @@ for tested SDF/A–B selection, simultaneous cyan Standard / magenta Enhanced
 overlays, waypoint indices, collision highlights, preview, Replay, and PX4 SITL
 with a measured white flight trail. `--markers` remains supported; overlays are
 shown by default and can be disabled with `--show-paths none`.
+
+Reviewed offline copies of the two external environments are in
+[`worlds/external_validated`](worlds/external_validated). See the
+[validation report](EXTERNAL_SDF_VALIDATION_REPORT.md) and
+[Vietnamese guide](EXTERNAL_SDF_SIMULATION_GUIDE_VI.md) for actual Replay/PX4
+results, tested A/B positions and exact reproduction commands.
