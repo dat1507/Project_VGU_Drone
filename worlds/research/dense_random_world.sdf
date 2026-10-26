@@ -1,0 +1,2268 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.9">
+  <world name="dense_random_world">
+    <plugin name="gz::sim::systems::Physics" filename="gz-sim-physics-system" />
+    <plugin name="gz::sim::systems::UserCommands" filename="gz-sim-user-commands-system" />
+    <plugin name="gz::sim::systems::SceneBroadcaster" filename="gz-sim-scene-broadcaster-system" />
+    <gravity>0 0 -9.8</gravity>
+    <light name="sun" type="directional">
+      <pose>0 0 15 0 0 0</pose>
+      <diffuse>.9 .9 .9 1</diffuse>
+      <direction>-.3 .2 -1</direction>
+      <cast_shadows>true</cast_shadows>
+    </light>
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="ground">
+        <collision name="ground_collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>24 20</size>
+            </plane>
+          </geometry>
+        </collision>
+        <visual name="ground_visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>24 20</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>.65 .65 .65 1</ambient>
+            <diffuse>.65 .65 .65 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_000">
+      <static>true</static>
+      <pose>7.44083366586 3.79336451614 5.01747184964 0 0 0.994926452628</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.69844008953 1.1279037014 1.35758787398</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.69844008953 1.1279037014 1.35758787398</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_001">
+      <static>true</static>
+      <pose>3.5206369175 -0.687827385707 3.21302780505 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.500446446663</radius>
+              <length>6.42605561011</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.500446446663</radius>
+              <length>6.42605561011</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_002">
+      <static>true</static>
+      <pose>-7.93964249509 0.95578867007 1.48848102632 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.5865122994</radius>
+              <length>2.97696205265</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.5865122994</radius>
+              <length>2.97696205265</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_003">
+      <static>true</static>
+      <pose>-10.2144106514 1.59118757769 2.67295709994 0 0 -1.18000249652</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.959553277961 1.19210983427 5.34591419988</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.959553277961 1.19210983427 5.34591419988</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_004">
+      <static>true</static>
+      <pose>-7.30983002603 -1.81984489079 1.34500048511 0 0 -1.9432521915</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.68892831851 0.793657834193 2.69000097023</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.68892831851 0.793657834193 2.69000097023</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_005">
+      <static>true</static>
+      <pose>4.9518979058 0.0374997271917 2.610453537 0 0 -2.73641167988</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.898029824878 0.694375412652 5.22090707401</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.898029824878 0.694375412652 5.22090707401</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_wall_006">
+      <static>true</static>
+      <pose>-0.838226093436 5.22992116839 1.61648469293 0 0 0.922727798912</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>3.12087822207 0.486639260006 3.23296938585</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>3.12087822207 0.486639260006 3.23296938585</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.45 .45 .45 1</ambient>
+            <diffuse>.45 .45 .45 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_007">
+      <static>true</static>
+      <pose>0.746826761941 8.47214198964 1.06429251545 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.363454272075</radius>
+              <length>2.12858503089</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.363454272075</radius>
+              <length>2.12858503089</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_008">
+      <static>true</static>
+      <pose>2.65925151851 2.02156784855 0.981667669264 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.710360708171</radius>
+              <length>1.96333533853</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.710360708171</radius>
+              <length>1.96333533853</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_009">
+      <static>true</static>
+      <pose>-6.23744704701 1.42139801077 1.17862464103 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.544816302405</radius>
+              <length>2.35724928206</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.544816302405</radius>
+              <length>2.35724928206</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_wall_010">
+      <static>true</static>
+      <pose>-10.666751255 4.13640083766 2.42817642343 0 0 1.75548593222</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>3.32683286326 0.480325921759 4.85635284686</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>3.32683286326 0.480325921759 4.85635284686</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.45 .45 .45 1</ambient>
+            <diffuse>.45 .45 .45 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_011">
+      <static>true</static>
+      <pose>1.8097078031 7.10907513824 0.358295608921 0 0 0.231555583593</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.48791800622 0.654743196458 0.716591217843</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.48791800622 0.654743196458 0.716591217843</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_012">
+      <static>true</static>
+      <pose>3.98099846575 5.92400156641 2.19660767595 0 0 0.185976225077</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.30041484816 1.69979376835 4.3932153519</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.30041484816 1.69979376835 4.3932153519</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_013">
+      <static>true</static>
+      <pose>7.20993354325 6.25917046784 0.452537601172 0 0 0.944508595662</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.53761589983 1.2300540315 0.905075202344</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.53761589983 1.2300540315 0.905075202344</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_014">
+      <static>true</static>
+      <pose>-8.38315770554 4.93690438274 1.58799292303 0 0 -0.127309108343</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.4318693063 0.679940370865 3.17598584605</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.4318693063 0.679940370865 3.17598584605</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_015">
+      <static>true</static>
+      <pose>-2.99996797583 5.28769599588 0.568725536719 0 0 -0.645430417741</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.985384217477 0.788743737856 1.13745107344</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.985384217477 0.788743737856 1.13745107344</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_016">
+      <static>true</static>
+      <pose>9.44463583507 1.82180008506 1.1090944039 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.342956552556</radius>
+              <length>2.21818880781</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.342956552556</radius>
+              <length>2.21818880781</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_017">
+      <static>true</static>
+      <pose>-7.06148212949 8.29099627651 2.193460278 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.51235347941</radius>
+              <length>4.38692055601</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.51235347941</radius>
+              <length>4.38692055601</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_018">
+      <static>true</static>
+      <pose>-8.74645948258 -1.96854115042 3.29027567907 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.476331052798</radius>
+              <length>6.58055135815</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.476331052798</radius>
+              <length>6.58055135815</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_019">
+      <static>true</static>
+      <pose>9.25091561918 0.159035506265 0.783333967984 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.39187951322</radius>
+              <length>1.56666793597</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.39187951322</radius>
+              <length>1.56666793597</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_020">
+      <static>true</static>
+      <pose>5.50971346471 4.74524680468 0.702094022128 0 0 -1.60849466211</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.61734494216 0.692764566321 1.40418804426</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.61734494216 0.692764566321 1.40418804426</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_021">
+      <static>true</static>
+      <pose>6.72668275414 -0.713444542038 3.16741284257 0 0 0.672688101062</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.655814530682 1.56956495852 6.33482568515</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.655814530682 1.56956495852 6.33482568515</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_022">
+      <static>true</static>
+      <pose>10.8829348941 1.61778463044 2.34070853324 0 0 2.92023876949</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.682916674298 0.78932368569 4.68141706649</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.682916674298 0.78932368569 4.68141706649</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_023">
+      <static>true</static>
+      <pose>-7.16047711132 -4.7939979615 2.67497157506 0 0 1.63092838721</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.04196115512 1.19110479771 5.34994315012</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.04196115512 1.19110479771 5.34994315012</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_024">
+      <static>true</static>
+      <pose>4.14175740649 5.49212276244 6.74497206954 0 0 -1.4682985329</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.05129983573 1.10649627499 1.62380694903</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.05129983573 1.10649627499 1.62380694903</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_025">
+      <static>true</static>
+      <pose>0.964595165877 2.28120210289 1.87551489995 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.647543039046</radius>
+              <length>3.75102979991</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.647543039046</radius>
+              <length>3.75102979991</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_026">
+      <static>true</static>
+      <pose>4.79977849772 1.27436888622 2.89856919062 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.490072562283</radius>
+              <length>5.79713838124</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.490072562283</radius>
+              <length>5.79713838124</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_wall_027">
+      <static>true</static>
+      <pose>-1.10686497549 1.22591564747 2.54913957664 0 0 -2.57315379405</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.05812607219 0.479646486135 5.09827915328</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.05812607219 0.479646486135 5.09827915328</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.45 .45 .45 1</ambient>
+            <diffuse>.45 .45 .45 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_028">
+      <static>true</static>
+      <pose>9.26100682548 4.16327469704 2.03737824486 0 0 1.34504703407</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.62314012701 1.53052270485 4.07475648972</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.62314012701 1.53052270485 4.07475648972</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_wall_029">
+      <static>true</static>
+      <pose>-5.43969523555 4.95637818375 3.07234168053 0 0 -1.48879411401</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>3.03110745141 0.475108384644 6.14468336106</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>3.03110745141 0.475108384644 6.14468336106</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.45 .45 .45 1</ambient>
+            <diffuse>.45 .45 .45 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_030">
+      <static>true</static>
+      <pose>2.28413686173 8.89262900455 3.24291023661 0 0 1.57884114129</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.11175717386 1.04448810609 6.48582047322</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.11175717386 1.04448810609 6.48582047322</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_wall_031">
+      <static>true</static>
+      <pose>-3.74398944932 8.55996419294 2.53733670056 0 0 3.00133390506</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.25410531346 0.396400676496 5.07467340113</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.25410531346 0.396400676496 5.07467340113</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.45 .45 .45 1</ambient>
+            <diffuse>.45 .45 .45 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_032">
+      <static>true</static>
+      <pose>-6.96016468012 3.37881382219 0.808009842901 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.440184991661</radius>
+              <length>1.6160196858</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.440184991661</radius>
+              <length>1.6160196858</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_033">
+      <static>true</static>
+      <pose>1.45756083159 -0.238793958918 1.321465968 0 0 0.624635890675</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.06505525963 1.55887970625 2.64293193601</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.06505525963 1.55887970625 2.64293193601</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_034">
+      <static>true</static>
+      <pose>7.97110659633 8.42305607898 1.00236670611 0 0 3.01942106349</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.39701547188 1.20347787585 2.00473341223</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.39701547188 1.20347787585 2.00473341223</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_035">
+      <static>true</static>
+      <pose>-4.59609309177 0.950334294889 2.51248157538 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.612644124995</radius>
+              <length>5.02496315075</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.612644124995</radius>
+              <length>5.02496315075</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_036">
+      <static>true</static>
+      <pose>5.0301442258 9.06083307292 1.6835091328 0 0 -1.01885252885</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.744303455717 0.879908466236 3.36701826561</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.744303455717 0.879908466236 3.36701826561</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_037">
+      <static>true</static>
+      <pose>8.03125229133 0.421763879495 3.11987290465 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.356434803235</radius>
+              <length>6.23974580929</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.356434803235</radius>
+              <length>6.23974580929</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_038">
+      <static>true</static>
+      <pose>4.1819250752 3.80414526419 1.55708699154 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.69524370188</radius>
+              <length>3.11417398307</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.69524370188</radius>
+              <length>3.11417398307</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_039">
+      <static>true</static>
+      <pose>-11.0801349634 -7.10049795648 2.47691979844 0 0 -1.61489050297</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.69986388158 0.838964905215 4.95383959688</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.69986388158 0.838964905215 4.95383959688</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_040">
+      <static>true</static>
+      <pose>-9.39891908681 3.76820559167 1.04608410125 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.558874465726</radius>
+              <length>2.09216820249</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.558874465726</radius>
+              <length>2.09216820249</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_wall_041">
+      <static>true</static>
+      <pose>-8.84925150433 -0.80513310473 2.86136247672 0 0 -0.0118953007496</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>3.15346682512 0.529019641694 5.72272495345</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>3.15346682512 0.529019641694 5.72272495345</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.45 .45 .45 1</ambient>
+            <diffuse>.45 .45 .45 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_042">
+      <static>true</static>
+      <pose>3.04137729311 -4.2920468209 0.643867590147 0 0 -1.65599046849</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.863862329856 1.23192191954 1.28773518029</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.863862329856 1.23192191954 1.28773518029</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_043">
+      <static>true</static>
+      <pose>-8.09851949407 1.12547672917 5.45878221065 0 0 3.01471514161</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.03252465448 1.1542966436 0.977943567081</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.03252465448 1.1542966436 0.977943567081</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_044">
+      <static>true</static>
+      <pose>1.0533228941 -1.01272495499 6.77474680676 0 0 -0.987195665999</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>3.1493394476 0.960800928933 0.757193012954</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>3.1493394476 0.960800928933 0.757193012954</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_045">
+      <static>true</static>
+      <pose>-1.25593260363 8.97947049057 0.656012336518 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.561270112567</radius>
+              <length>1.31202467304</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.561270112567</radius>
+              <length>1.31202467304</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_046">
+      <static>true</static>
+      <pose>0.0724632124986 5.92973406226 4.00967056859 0 0 3.0657301631</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>3.63679680009 1.10433996484 0.875948380847</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>3.63679680009 1.10433996484 0.875948380847</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_047">
+      <static>true</static>
+      <pose>10.8831727008 -0.864816396055 1.26170422447 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.331626464421</radius>
+              <length>2.52340844895</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.331626464421</radius>
+              <length>2.52340844895</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_048">
+      <static>true</static>
+      <pose>-10.7639925553 8.36564970764 2.9713273457 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.486252514695</radius>
+              <length>5.94265469139</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.486252514695</radius>
+              <length>5.94265469139</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_049">
+      <static>true</static>
+      <pose>-2.10596961529 -1.83146194275 0.99980368529 0 0 0.0930174177103</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.17797131998 1.43192977835 1.99960737058</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.17797131998 1.43192977835 1.99960737058</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_050">
+      <static>true</static>
+      <pose>6.59370008836 1.00596868172 1.26215287845 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.49460655145</radius>
+              <length>2.5243057569</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.49460655145</radius>
+              <length>2.5243057569</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_051">
+      <static>true</static>
+      <pose>-10.9352980302 -2.35739511983 2.41977476489 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.382257655063</radius>
+              <length>4.83954952977</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.382257655063</radius>
+              <length>4.83954952977</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_052">
+      <static>true</static>
+      <pose>-2.23695180499 -4.2964962562 0.530969150349 0 0 -2.78480506513</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.32367211916 0.874452346467 1.0619383007</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.32367211916 0.874452346467 1.0619383007</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_053">
+      <static>true</static>
+      <pose>9.7530475139 -4.49686902733 1.17446943007 0 0 1.95022078782</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.40093851489 1.60871557439 2.34893886014</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.40093851489 1.60871557439 2.34893886014</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_054">
+      <static>true</static>
+      <pose>8.05793162077 -2.25064434128 0.986527774409 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.463739315046</radius>
+              <length>1.97305554882</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.463739315046</radius>
+              <length>1.97305554882</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_055">
+      <static>true</static>
+      <pose>10.0246213926 7.10001505997 2.27031101412 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.482049818688</radius>
+              <length>4.54062202823</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.482049818688</radius>
+              <length>4.54062202823</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_056">
+      <static>true</static>
+      <pose>6.62623266495 -3.36325895025 0.846187962176 0 0 -0.581738770642</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.855129807764 1.04407180603 1.69237592435</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.855129807764 1.04407180603 1.69237592435</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_057">
+      <static>true</static>
+      <pose>1.67231209602 3.8456904403 1.9198013113 0 0 0.00962331307129</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.95797793833 1.20169329481 3.83960262261</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.95797793833 1.20169329481 3.83960262261</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_058">
+      <static>true</static>
+      <pose>-3.40082390518 0.177586028285 2.90760329499 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.387468891869</radius>
+              <length>5.81520658999</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.387468891869</radius>
+              <length>5.81520658999</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_059">
+      <static>true</static>
+      <pose>-5.08553596972 -1.72305032009 2.76090295813 0 0 1.80592870579</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.6480038632 1.4767170749 5.52180591626</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.6480038632 1.4767170749 5.52180591626</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_060">
+      <static>true</static>
+      <pose>11.1016148341 -7.58701207965 3.08010727442 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.495772903569</radius>
+              <length>6.16021454884</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.495772903569</radius>
+              <length>6.16021454884</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_061">
+      <static>true</static>
+      <pose>5.7864017739 -3.51370644597 3.56944123519 0 0 -0.511546488254</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.19112351887 0.885504921497 1.23234074555</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.19112351887 0.885504921497 1.23234074555</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_062">
+      <static>true</static>
+      <pose>-8.29209568638 6.26202375437 1.99892249916 0 0 -2.50904955539</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.15963716152 0.78301460435 3.99784499833</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.15963716152 0.78301460435 3.99784499833</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_063">
+      <static>true</static>
+      <pose>6.34671000494 8.35373778578 1.13338690187 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.559804198406</radius>
+              <length>2.26677380374</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.559804198406</radius>
+              <length>2.26677380374</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_064">
+      <static>true</static>
+      <pose>4.54211095923 2.31064947062 6.72933666666 0 0 -1.37916625976</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>3.6350994088 1.48507339242 0.745727472804</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>3.6350994088 1.48507339242 0.745727472804</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_065">
+      <static>true</static>
+      <pose>7.17581399586 2.70187131902 0.754430150203 0 0 -2.28826148568</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.09080035906 0.741551522417 1.50886030041</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.09080035906 0.741551522417 1.50886030041</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_066">
+      <static>true</static>
+      <pose>0.261216707669 7.23985104448 3.20364299089 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.423615168826</radius>
+              <length>6.40728598177</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.423615168826</radius>
+              <length>6.40728598177</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_067">
+      <static>true</static>
+      <pose>-5.33735042366 -3.91603504478 3.09028397378 0 0 0.612485637785</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.928429304557 1.40456724402 6.18056794756</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.928429304557 1.40456724402 6.18056794756</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_068">
+      <static>true</static>
+      <pose>3.13605866976 -2.55707121971 0.747293251569 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.592825876095</radius>
+              <length>1.49458650314</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.592825876095</radius>
+              <length>1.49458650314</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_069">
+      <static>true</static>
+      <pose>-7.39077418969 5.8505207533 6.96669839206 0 0 0.959311692151</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.80781414378 1.39760587747 1.31541136469</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.80781414378 1.39760587747 1.31541136469</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_070">
+      <static>true</static>
+      <pose>10.859572153 8.7733645038 3.39718382703 0 0 -1.86747490388</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.62522120139 1.01137346389 6.79436765405</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.62522120139 1.01137346389 6.79436765405</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_071">
+      <static>true</static>
+      <pose>-8.46851310099 2.40543685627 1.59615384074 0 0 0.481114737682</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.05675953172 0.807480531695 3.19230768149</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.05675953172 0.807480531695 3.19230768149</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_072">
+      <static>true</static>
+      <pose>-3.98074176324 3.25084829336 1.7656751913 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.440744452009</radius>
+              <length>3.53135038259</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.440744452009</radius>
+              <length>3.53135038259</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_073">
+      <static>true</static>
+      <pose>0.706663021641 -3.37523300292 1.88237830414 0 0 1.86159829473</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.766027361254 1.14160460299 3.76475660828</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.766027361254 1.14160460299 3.76475660828</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_074">
+      <static>true</static>
+      <pose>0.77466554635 -4.88159837018 1.10762124062 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.587140442564</radius>
+              <length>2.21524248125</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.587140442564</radius>
+              <length>2.21524248125</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_075">
+      <static>true</static>
+      <pose>8.63625232234 -1.00910643963 0.731654304363 0 0 -0.149920401384</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.0201787787 1.09078539359 1.46330860873</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.0201787787 1.09078539359 1.46330860873</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_076">
+      <static>true</static>
+      <pose>3.71441659413 8.46457598392 1.08409755693 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.537314893203</radius>
+              <length>2.16819511386</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.537314893203</radius>
+              <length>2.16819511386</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_077">
+      <static>true</static>
+      <pose>9.90769439954 3.2374354617 6.9496845648 0 0 -1.98051669923</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.84393138677 1.47140238939 0.901082917281</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.84393138677 1.47140238939 0.901082917281</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_078">
+      <static>true</static>
+      <pose>9.42720044361 -2.22824893287 1.71672497228 0 0 -1.67397379381</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.698683215206 1.31340141211 3.43344994456</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.698683215206 1.31340141211 3.43344994456</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_079">
+      <static>true</static>
+      <pose>7.04281407016 4.37370907593 0.914957004194 0 0 3.10055740643</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.771428910139 1.31628526557 1.82991400839</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.771428910139 1.31628526557 1.82991400839</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_080">
+      <static>true</static>
+      <pose>1.7122528496 5.27146251228 0.645263944661 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.46851979441</radius>
+              <length>1.29052788932</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.46851979441</radius>
+              <length>1.29052788932</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_081">
+      <static>true</static>
+      <pose>-1.46376102615 8.07585687845 6.42952841136 0 0 1.44014098045</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.00480143801 1.39711949731 1.48790041803</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.00480143801 1.39711949731 1.48790041803</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_082">
+      <static>true</static>
+      <pose>-9.34051355836 9.32064080466 1.25754213003 0 0 -1.37135711764</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.723141118675 1.12639506998 2.51508426005</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.723141118675 1.12639506998 2.51508426005</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_083">
+      <static>true</static>
+      <pose>-6.65839444518 1.8207540263 3.9096125489 0 0 -1.18444405031</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.07184876709 1.16495897221 1.51451537932</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.07184876709 1.16495897221 1.51451537932</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_084">
+      <static>true</static>
+      <pose>-2.59730209214 2.06048470495 6.90289315817 0 0 -2.5473166859</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.31685517425 1.03032593213 0.782260897281</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.31685517425 1.03032593213 0.782260897281</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_085">
+      <static>true</static>
+      <pose>8.05162878805 -3.65922857954 1.43609732441 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.523146119347</radius>
+              <length>2.87219464881</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.523146119347</radius>
+              <length>2.87219464881</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_cylinder_086">
+      <static>true</static>
+      <pose>5.06009027822 2.44447523411 2.52334962276 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.332504348068</radius>
+              <length>5.04669924552</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.332504348068</radius>
+              <length>5.04669924552</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_087">
+      <static>true</static>
+      <pose>-9.17821236298 -4.08671348306 1.89556549709 0 0 1.0848055379</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.49214798068 1.25383524523 3.79113099417</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.49214798068 1.25383524523 3.79113099417</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_overhang_088">
+      <static>true</static>
+      <pose>4.39197914959 7.68614257447 7.10180406286 0 0 -0.0425911374502</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.13419555362 1.00568315466 0.790873995177</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.13419555362 1.00568315466 0.790873995177</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.5 .3 .3 1</ambient>
+            <diffuse>.5 .3 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="dense_box_089">
+      <static>true</static>
+      <pose>11.2529065232 6.30531630478 2.50905462246 0 0 1.48127382034</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.985758245448 0.840392807998 5.01810924492</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.985758245448 0.840392807998 5.01810924492</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

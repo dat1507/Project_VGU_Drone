@@ -1,3 +1,5 @@
+> **Suite hiện hành (2026-10-27):** Warehouse, Obstacle và **Random 8 Obstacles**. Xem [hướng dẫn ba world](THREE_WORLD_SIMULATION_GUIDE_VI.md), [manifest](config/research_worlds.json) và [bằng chứng tránh vật cản](RANDOM8_AVOIDANCE_VALIDATION_REPORT.md). Nội dung/kết quả dưới đây là tài liệu lịch sử của cấu hình đã ghi nhận; Sparse trùng Warehouse và Dense 90 không còn là World 3 đang dùng. Không suy diễn kết quả cũ sang World 3 mới.
+
 # So sánh trực tiếp hai đường PSO trong Gazebo
 
 Đã kiểm tra trên máy Ubuntu hiện tại: Gazebo Sim 8.15.0, ROS 2 Jazzy, Python 3.12 và PX4 SITL. Hai đường kế hoạch xuất hiện **đồng thời, trước khi drone chuyển động** trong mỗi phiên Gazebo. Sau khi Gazebo được mở lại cho thuật toán tiếp theo, ứng dụng tạo lại cả hai đường. Không sửa SDF gốc, thuật toán PSO, seed hay các phương trình fitness.

@@ -1,0 +1,119 @@
+"""Manifest-driven benchmark. Existing planner/flight CLI remains authoritative.
+
+The independent A* witness never initializes PSO. Failure outputs are retained;
+there are no automatic parameter changes, collision overrides or Replay fallbacks.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from pso_flight_demo.sdf_world import load_sdf,inspect_world
+from pso_flight_demo.research_geometry import establish_route
+from pso_flight_demo.e2e import validate_px4_scenario
+from types import SimpleNamespace
+
+MANIFEST=ROOT/'config/research_worlds.json'
+
+
+def load_manifest(path=MANIFEST):
+    data=json.loads(Path(path).read_text())
+    if [w['id'] for w in data['worlds']]!=['warehouse','obstacle','random8']:raise ValueError('Active suite must contain warehouse, obstacle and random8; Dense/Sparse are legacy only')
+    return data
+
+
+def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True):
+    budget=scenario.get('planning_budget',data['planning_budget']);safety=world['safety']
+    command=[sys.executable,'-m','pso_flight_demo','plan' if mode=='plan' else 'demo',
+        '--world',str(ROOT/world['sdf']),'--start',*map(str,scenario['start']),'--goal',*map(str,scenario['goal']),
+        '--algorithms',algorithm,'--path',scenario['path'],'--jitter',str(scenario['jitter']),
+        '--seed',str(scenario['seed'] if seed is None else seed),'--swarm',str(budget['swarm']),
+        '--iterations',str(budget['iterations']),'--waypoints',str(budget['internal_waypoints']),
+        '--radius',str(safety['radius_m']),'--margin',str(safety['margin_m']),'--output',str(output)]
+    if scenario.get('bounds'):command+=['--bounds',*map(str,scenario['bounds'])]
+    if scenario.get('show_direct_reference'):command+=['--show-direct-reference']
+    if scenario.get('camera_pose'):command+=['--camera-pose',*map(str,scenario['camera_pose'])]
+    if mode!='plan':
+        command+=['--mode',mode,'--gui' if gui else '--headless','--screenshots','--show-paths','both',
+            '--show-waypoints','--waypoint-indices','--show-actual-track','--preview-seconds','3','--final-hold','2']
+        if mode=='replay':command+=['--show-variants','--speed','4','--hold','0']
+        else:command+=['--px4-timeout','180']
+    return command
+
+
+def witness(world,scenario,output):
+    loaded=load_sdf(ROOT/world['sdf']);s=world['safety']
+    env=loaded.environment(scenario['start'],scenario['goal'],s['radius_m'],s['margin_m'],scenario.get('bounds'))
+    report=establish_route(env,scenario['start'],scenario['goal'])
+    try:
+        validate_px4_scenario(loaded,env,scenario['start'],scenario['goal'],
+            SimpleNamespace(radius=s['radius_m'],margin=s['margin_m'],allow_collisions=False))
+        report['px4_spawn_landing_geometry']='CLEAR'
+    except ValueError as exc:report['px4_spawn_landing_geometry']='BLOCKED: '+str(exc)
+    output.write_text(json.dumps(report,indent=2)+'\n');return report
+
+
+def execute(command,root,tag,metadata):
+    output=root/tag;log=root/(tag+'.log')
+    if output.exists() or log.exists():raise FileExistsError('Choose a new output root/label; evidence already exists: '+tag)
+    print('START',tag,flush=True)
+    with log.open('x') as file:process=subprocess.run(command(output),cwd=ROOT,stdout=file,stderr=subprocess.STDOUT)
+    report=dict(test=tag,**metadata,command=command(output),output=str(output),log=str(log),exit_code=process.returncode,
+                status='PASS' if process.returncode==0 else 'FAIL')
+    print(report['status'],tag,flush=True);return report
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action',choices=['inspect','check','plan','demo','suite'])
+    parser.add_argument('--manifest',type=Path,default=MANIFEST)
+    parser.add_argument('--world',choices=['all','warehouse','obstacle','random8'],default='all')
+    parser.add_argument('--scenario',choices=['all','baseline','challenging','stress'],default='all')
+    parser.add_argument('--mode',choices=['replay','px4'],default='replay')
+    parser.add_argument('--algorithms',choices=['standard','enhanced','both'],default='both')
+    parser.add_argument('--seeds',nargs='+',type=int,default=[42])
+    parser.add_argument('--random8-extra-seeds',nargs='*',type=int,default=[])
+    parser.add_argument('--output-root',type=Path)
+    parser.add_argument('--label',default='');parser.add_argument('--headless',action='store_true')
+    args=parser.parse_args();data=load_manifest(args.manifest)
+    worlds=[w for w in data['worlds'] if args.world in ('all',w['id'])]
+    if args.action=='inspect':
+        reports={w['id']:inspect_world(ROOT/w['sdf']) for w in worlds}
+        print(json.dumps(reports,indent=2));return 0 if all(r['usable_for_replay'] for r in reports.values()) else 2
+    if args.output_root is None:parser.error('--output-root is required to preserve evidence')
+    root=args.output_root.resolve();root.mkdir(parents=True,exist_ok=True)
+    prefix=args.action+('_'+args.mode if args.action in ('demo','suite') else '')+('_'+args.label if args.label else '')
+    index=root/(prefix+'_index.json')
+    if index.exists():raise FileExistsError('Use a new --label/output root: '+str(index))
+    records=[]
+    for world in worlds:
+        names=['baseline'] if args.action=='suite' else [s for s in world['scenarios'] if args.scenario in ('all',s)]
+        for name in names:
+            scenario=world['scenarios'][name]
+            if args.mode=='px4' and args.action in ('demo','suite') and name!='baseline':
+                parser.error('Research/stress PX4 is not validated; only baseline may be executed by this wrapper')
+            context=json.dumps(dict(source_sha256=load_sdf(ROOT/world["sdf"]).sha256,scenario=scenario,safety=world["safety"]),sort_keys=True)
+            key=hashlib.sha256(context.encode()).hexdigest()[:12]
+            check_file=root/f'connectivity_{world["id"]}_{name}_{key}.json'
+            if not check_file.exists():witness(world,scenario,check_file)
+            if args.action=='check':
+                records.append(dict(world=world['id'],scenario=name,evidence=str(check_file),**json.loads(check_file.read_text())))
+                index.write_text(json.dumps(records,indent=2)+'\n');continue
+            seeds=args.seeds if args.action=='plan' else [scenario['seed']]
+            if args.action=='plan' and world['id']=='random8':seeds=list(dict.fromkeys([*seeds,*args.random8_extra_seeds]))
+            algorithms=['standard','enhanced','both'] if args.action=='suite' else [args.algorithms]
+            for seed in seeds:
+                for algorithm in algorithms:
+                    tag=f'{prefix}_{world["id"]}_{name}_{algorithm}_seed{seed}'
+                    mode='plan' if args.action=='plan' else args.mode
+                    record=execute(lambda out:argv(data,world,scenario,algorithm,mode,out,seed,not args.headless),root,tag,
+                        dict(world=world['id'],scenario=name,algorithms=algorithm,seed=seed,mode=mode,connectivity=str(check_file)))
+                    records.append(record);index.write_text(json.dumps(records,indent=2)+'\n')
+    return 0 if all(r.get('status') not in ('FAIL','NO_ROUTE_ESTABLISHED','BLOCKED_COLLISION') for r in records) else 2
+
+
+if __name__=='__main__':raise SystemExit(main())

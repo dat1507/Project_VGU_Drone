@@ -40,6 +40,15 @@ class PathOverlay:
         reference=np.array(view_points(routes,args.show_variants))
         center=(reference.min(0)+reference.max(0))/2
         panel=np.array([center[0],center[1],reference[:,2].max()+2.5])
+        self.label_angles=[np.pi/2,0,0]
+        label_up=np.array([0.,0.,1.])
+        camera=getattr(args,'camera_pose',None)
+        if camera is not None:
+            # Face texture labels towards the explicitly configured initial view.
+            pitch,yaw=camera[4],camera[5]-np.pi/2
+            self.label_angles=[np.pi/2-pitch,0,yaw]
+            label_up=np.array([-np.sin(yaw)*np.sin(pitch),np.cos(yaw)*np.sin(pitch),np.cos(pitch)])
+            panel=np.array([(environment.lower[0]+environment.upper[0])/2,reference[:,1].min()-5.5,reference[:,2].min()+.6])
         visible = [r for r in routes if show == 'both' or
                    show == r['algorithm'] or (show == 'selected' and (current is None or current == r['algorithm']))]
         for r in visible:
@@ -56,7 +65,7 @@ class PathOverlay:
                 self.add_model(name,xml,dict(algorithm=algorithm,path_type=kind,primary=selected,
                     execution_selected=bool(r['selected_path']) and selected,points=path,collision_segments=hits))
                 if args.show_path_labels:
-                    p=panel+[0,0,-.5*len([i for i in self.labels if i.get('route_label')])]
+                    p=panel-.5*len([i for i in self.labels if i.get('route_label')])*label_up
                     self.label(f'{algorithm.upper()} {kind} {r[kind]["length_m"]:.2f} m'
                                + (' UNSAFE' if hits else '')+(' [selected]' if selected and r['selected_path'] else
                                  ' [preview only]' if selected else ' [dashed]'),p,COLORS[algorithm],.42)
@@ -65,6 +74,13 @@ class PathOverlay:
                     for i,p in enumerate(path):
                         self.label(f'{algorithm[0].upper()}{i}',np.array(p)+[0,0,.25],COLORS[algorithm],.2)
         if visible:
+            if getattr(args,'show_direct_reference',False):
+                direct=[routes[0]['start'],routes[0]['goal']]
+                blocked=bool(environment.collision_mask(direct)[0])
+                self.add_model('pso_reference_direct',marker_sdf('pso_reference_direct',direct,'1 .6 .04 1',width=.045,dashed=True),
+                    dict(kind='direct_reference',points=direct,visual_only=True,execution_selected=False,collision=blocked))
+                self.manifest['direct_reference']=dict(points=direct,collision=blocked,visual_only=True,sent_to_executor=False)
+                if args.show_path_labels:self.label('AMBER dashed: DIRECT A-B '+('BLOCKED' if blocked else 'clear')+' [visual only]',panel+1.3*label_up,'1 .6 .04 1',.38)
             for label,key,p in [('A START','start',routes[0]['start']),('B GOAL','goal',routes[0]['goal'])]:
                 name='pso_reference_'+key
                 xml=marker_sdf(name,[p],COLORS[key],waypoints=True)
@@ -72,7 +88,7 @@ class PathOverlay:
                 self.add_model(name,ET.tostring(root,encoding='unicode'),dict(kind=key,points=[p]))
                 if args.show_path_labels:self.label(label,np.array(p)+[0,0,.6],COLORS[key],.42)
             if args.show_path_labels:
-                self.label('CYAN Standard | MAGENTA Enhanced | WHITE measured | RED collision',panel+[0,0,.7],'1 1 1 1',.38)
+                self.label('CYAN Standard | MAGENTA Enhanced | WHITE measured | RED collision',panel+.7*label_up,'1 1 1 1',.38)
         if self.labels:self.create_labels()
         if sim.gui and args.show_actual_track:
             deadline=time.monotonic()+10
@@ -117,7 +133,7 @@ class PathOverlay:
             ImageDraw.Draw(bitmap).text((8,4-bbox[1]),item['text'],font=font,fill=rgb)
             asset=self.sim.output/f'label_{i}.png';bitmap.save(asset)
             visual=ET.SubElement(link,'visual',name=f'label_{i}')
-            ET.SubElement(visual,'pose').text=' '.join(map(str,[*item['point'],np.pi/2,0,0]))
+            ET.SubElement(visual,'pose').text=' '.join(map(str,[*item['point'],*self.label_angles]))
             ET.SubElement(visual,'cast_shadows').text='false'
             geometry=ET.SubElement(visual,'geometry');plane=ET.SubElement(geometry,'plane')
             ET.SubElement(plane,'normal').text='0 0 1'

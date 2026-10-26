@@ -22,7 +22,7 @@ from scripts.prepare_external_worlds import static_models
 def capture_live(root,seconds):
     deadline=time.monotonic()+seconds;captured=[]
     while time.monotonic()<deadline:
-        for config_file in root.glob('px4_*/**/flight_config.json'):
+        for config_file in root.rglob('flight_config.json'):
             folder=config_file.parent/'gazebo';target=folder/'live_vehicle_scene.pbtxt'
             if target.exists():continue
             try:
@@ -51,7 +51,9 @@ def capture_live(root,seconds):
         suite=root/'px4_suite.json'
         if suite.exists() and len(json.loads(suite.read_text()))==6:break
         time.sleep(1)
-    (root/'live_scene_captures.json').write_text(json.dumps(captured,indent=2)+'\n')
+    capture_index=root/'live_scene_captures.json'
+    if capture_index.exists():capture_index=root/f'live_scene_captures_{time.time_ns()}.json'
+    capture_index.write_text(json.dumps(captured,indent=2)+'\n')
 
 
 def pose_check(xml,message):

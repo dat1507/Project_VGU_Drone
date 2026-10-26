@@ -1,3 +1,5 @@
+> Active benchmark and tested A/B commands: [THREE_WORLD_SIMULATION_GUIDE_VI.md](../THREE_WORLD_SIMULATION_GUIDE_VI.md). World 3 is Random 8 Obstacles; legacy Sparse/Dense evidence is historical. New optional flags: `--show-direct-reference` (visual-only amber dashed A/B) and `--camera-pose X Y Z ROLL PITCH YAW` (metres/radians).
+
 # PSO warehouse integration (C1)
 
 This module is an independent warehouse integration, **not a new LUT reproduction

@@ -1,5 +1,7 @@
 # LUT PSO 3D Recreation — Hướng dẫn thực hành
 
+Active three-world suite: **Warehouse / Obstacle / Random 8 Obstacles**. [Vietnamese reproduction guide](THREE_WORLD_SIMULATION_GUIDE_VI.md), [avoidance validation](RANDOM8_AVOIDANCE_VALIDATION_REPORT.md), [central manifest](config/research_worlds.json). Legacy Sparse and Dense 90 evidence is preserved outside the active suite.
+
 > **Bản tái hiện phương pháp, KHÔNG phải source code của tác giả LUT.** Viết độc lập từ *Path Planning-Based Drone Delivery System* (Tasnuba Nourin Oyshe, LUT, 2026), chủ yếu §3.1–3.7 và §4.1–4.2. Không tuyên bố trùng kết quả chính xác từng seed. Source 2D cũ nên giữ nguyên trong thư mục khác.
 
 ## 1. Thiết lập trên Ubuntu

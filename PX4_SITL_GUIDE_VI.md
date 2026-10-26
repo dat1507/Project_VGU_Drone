@@ -1,3 +1,5 @@
+> **Suite hiện hành (2026-10-27):** Warehouse, Obstacle và **Random 8 Obstacles**. Xem [hướng dẫn ba world](THREE_WORLD_SIMULATION_GUIDE_VI.md), [manifest](config/research_worlds.json) và [bằng chứng tránh vật cản](RANDOM8_AVOIDANCE_VALIDATION_REPORT.md). Nội dung/kết quả dưới đây là tài liệu lịch sử của cấu hình đã ghi nhận; Sparse trùng Warehouse và Dense 90 không còn là World 3 đang dùng. Không suy diễn kết quả cũ sang World 3 mới.
+
 # Hướng dẫn chạy PX4 SITL với Standard PSO và Enhanced PSO
 
 Đã kiểm tra trên Ubuntu 24.04.5, Python 3.12.3, Gazebo 8.15.0, ROS 2 Jazzy và PX4 `v1.18.0-beta1-834-gb3e343c153`. Chỉ dùng mô phỏng. Không cần nối CubeBlack, ESC hoặc bất kỳ phần cứng bay nào.

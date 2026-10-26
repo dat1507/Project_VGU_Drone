@@ -1,0 +1,240 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.9">
+  <world name="random8_obstacles">
+    <plugin name="gz::sim::systems::Physics" filename="gz-sim-physics-system" />
+    <plugin name="gz::sim::systems::UserCommands" filename="gz-sim-user-commands-system" />
+    <plugin name="gz::sim::systems::SceneBroadcaster" filename="gz-sim-scene-broadcaster-system" />
+    <gravity>0 0 -9.8</gravity>
+    <light name="sun" type="directional">
+      <pose>0 0 15 0 0 0</pose>
+      <diffuse>.9 .9 .9 1</diffuse>
+      <direction>-.3 .2 -1</direction>
+      <cast_shadows>true</cast_shadows>
+    </light>
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="ground">
+        <collision name="ground_collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>20 16</size>
+            </plane>
+          </geometry>
+        </collision>
+        <visual name="ground_visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>20 16</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>.65 .65 .65 1</ambient>
+            <diffuse>.65 .65 .65 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="random8_cylinder_000">
+      <static>true</static>
+      <pose>3.88969063985 4.79827521168 1.828878102 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.70975132559</radius>
+              <length>3.657756204</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.70975132559</radius>
+              <length>3.657756204</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="random8_box_001">
+      <static>true</static>
+      <pose>-5.59497292301 1.86487969058 2.90616261698 0 0 1.18991546331</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.29325929454 1.19721413043 5.81232523395</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.29325929454 1.19721413043 5.81232523395</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="random8_cylinder_002">
+      <static>true</static>
+      <pose>6.53217678947 4.77181717006 3.24139607955 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.748984512329</radius>
+              <length>6.4827921591</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.748984512329</radius>
+              <length>6.4827921591</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="random8_cylinder_003">
+      <static>true</static>
+      <pose>2.21686448128 -1.14665193511 2.66348161188 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.743057265666</radius>
+              <length>5.32696322376</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.743057265666</radius>
+              <length>5.32696322376</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="random8_box_004">
+      <static>true</static>
+      <pose>-4.4340222296 -4.45176013937 2.47922909576 0 0 0.288652620494</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.62334666137 1.36467715496 4.95845819151</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.62334666137 1.36467715496 4.95845819151</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="random8_box_005">
+      <static>true</static>
+      <pose>-1.23371237053 -2.42327951553 2.36967892321 0 0 -0.307146497583</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.70756838989 1.9325674051 4.73935784641</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.70756838989 1.9325674051 4.73935784641</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="random8_box_006">
+      <static>true</static>
+      <pose>-2.0558037105 4.94829156534 2.90435665407 0 0 -1.18000249652</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>1.20955327796 1.44210983427 5.80871330814</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>1.20955327796 1.44210983427 5.80871330814</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>.4 .45 .5 1</ambient>
+            <diffuse>.4 .45 .5 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="random8_cylinder_007">
+      <static>true</static>
+      <pose>4.86693090542 0.704806909 1.86842645637 0 0 0</pose>
+      <link name="body">
+        <collision name="collision">
+          <geometry>
+            <cylinder>
+              <radius>0.657380221343</radius>
+              <length>3.73685291273</length>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <cylinder>
+              <radius>0.657380221343</radius>
+              <length>3.73685291273</length>
+            </cylinder>
+          </geometry>
+          <material>
+            <ambient>.5 .45 .3 1</ambient>
+            <diffuse>.5 .45 .3 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

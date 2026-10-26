@@ -1,0 +1,450 @@
+{
+  "schema_version": 1,
+  "active_world_count": 3,
+  "baseline_commit": "d37eaa5bd77c58f2f2f972733f8694f18c0e5200",
+  "planning_budget": {
+    "swarm": 100,
+    "iterations": 200,
+    "internal_waypoints": 15
+  },
+  "worlds": [
+    {
+      "id": "warehouse",
+      "sdf": "simulation_checks/task2_x500_uri/sparse_world.x500_test.sdf",
+      "world_name": "warehouse_world",
+      "description": "Structured indoor planning; established PX4 configuration",
+      "generation_seed": null,
+      "scenarios": {
+        "baseline": {
+          "start": [
+            -6,
+            -4,
+            3.2
+          ],
+          "goal": [
+            6,
+            4,
+            3.2
+          ],
+          "seed": 42,
+          "jitter": 0.4,
+          "path": "raw",
+          "bounds": null,
+          "classification": "UNVERIFIED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {}
+        },
+        "challenging": {
+          "start": [
+            -3,
+            3.5,
+            2.7
+          ],
+          "goal": [
+            3,
+            3.5,
+            2.7
+          ],
+          "seed": 42,
+          "jitter": 0.4,
+          "path": "raw",
+          "bounds": [
+            -6,
+            1,
+            1.1,
+            6,
+            7.5,
+            4.5
+          ],
+          "classification": "UNVERIFIED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {}
+        },
+        "stress": {
+          "start": [
+            -3,
+            3.5,
+            1.6
+          ],
+          "goal": [
+            3,
+            3.5,
+            1.6
+          ],
+          "seed": 42,
+          "jitter": 2.5,
+          "path": "raw",
+          "bounds": [
+            -6,
+            1,
+            1.1,
+            6,
+            7.5,
+            4.5
+          ],
+          "classification": "UNVERIFIED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {}
+        }
+      },
+      "coordinate_frame": "GAZEBO_WORLD_ENU",
+      "units": "m",
+      "safety": {
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "density": {
+        "analysis_roi": [
+          [
+            -15.0,
+            -12.0,
+            0.0
+          ],
+          [
+            15.0,
+            12.0,
+            8.0
+          ]
+        ],
+        "area_m2": 720.0,
+        "obstacle_count": 14,
+        "physical_shape_types": {
+          "box": 14
+        },
+        "obstacle_count_per_m2": 0.019444444444444445,
+        "footprint_union_ratio": 0.03816666666666667,
+        "raster_resolution_m": 0.1,
+        "footprint_method": "Cell-centre union of actual yaw-rotated box/cylinder projections; overhead footprints included",
+        "height_quantiles_m": [
+          1.0,
+          1.25,
+          2.0,
+          2.0,
+          2.0
+        ],
+        "height_histogram_0_2_4_6_8": [
+          4,
+          10,
+          0,
+          0
+        ],
+        "suspended_obstacles": 0,
+        "free_centre_fraction_by_altitude": {
+          "1.5": 0.6829861111111111,
+          "2.5": 0.7384861111111111,
+          "3.5": 0.8765138888888889,
+          "5.0": 0.8765138888888889,
+          "6.5": 0.8765138888888889
+        },
+        "free_space_method": "Conservative inflated world AABBs, boundary/ground/declared-ceiling clearance; fractions are not connectivity proofs",
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "validated_modes": [],
+      "evidence_root": "runs/three_world_20261026T162219Z"
+    },
+    {
+      "id": "obstacle",
+      "sdf": "worlds/external_validated/obstacle_world_validated.sdf",
+      "world_name": "default",
+      "description": "Pillar avoidance with constrained cruise height",
+      "generation_seed": null,
+      "scenarios": {
+        "baseline": {
+          "start": [
+            0,
+            -2,
+            2.5
+          ],
+          "goal": [
+            8,
+            -2,
+            2.5
+          ],
+          "seed": 42,
+          "jitter": 0.4,
+          "path": "raw",
+          "bounds": [
+            -3,
+            -4,
+            1,
+            10,
+            8,
+            4.5
+          ],
+          "classification": "UNVERIFIED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {}
+        },
+        "challenging": {
+          "start": [
+            0,
+            2,
+            2.5
+          ],
+          "goal": [
+            8,
+            5,
+            2.5
+          ],
+          "seed": 42,
+          "jitter": 2.5,
+          "path": "raw",
+          "bounds": [
+            -3,
+            -4,
+            1,
+            10,
+            8,
+            4.5
+          ],
+          "classification": "UNVERIFIED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {}
+        },
+        "stress": {
+          "start": [
+            0,
+            2,
+            1.2
+          ],
+          "goal": [
+            8,
+            5,
+            1.2
+          ],
+          "seed": 42,
+          "jitter": 0.4,
+          "path": "raw",
+          "bounds": [
+            -3,
+            -4,
+            1,
+            10,
+            8,
+            4.5
+          ],
+          "classification": "UNVERIFIED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {}
+        }
+      },
+      "coordinate_frame": "GAZEBO_WORLD_ENU",
+      "units": "m",
+      "safety": {
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "density": {
+        "analysis_roi": [
+          [
+            -3.0,
+            -4.0,
+            0.0
+          ],
+          [
+            10.0,
+            8.0,
+            8.0
+          ]
+        ],
+        "area_m2": 156.0,
+        "obstacle_count": 2,
+        "physical_shape_types": {
+          "cylinder": 2
+        },
+        "obstacle_count_per_m2": 0.01282051282051282,
+        "footprint_union_ratio": 0.006666666666666667,
+        "raster_resolution_m": 0.1,
+        "footprint_method": "Cell-centre union of actual yaw-rotated box/cylinder projections; overhead footprints included",
+        "height_quantiles_m": [
+          5.0,
+          5.0,
+          5.0,
+          5.0,
+          5.0
+        ],
+        "height_histogram_0_2_4_6_8": [
+          0,
+          0,
+          2,
+          0
+        ],
+        "suspended_obstacles": 0,
+        "free_centre_fraction_by_altitude": {
+          "1.5": 0.6659615384615385,
+          "2.5": 0.6659615384615385,
+          "3.5": 0.6659615384615385,
+          "5.0": 0.6659615384615385,
+          "6.5": 0.7460897435897436
+        },
+        "free_space_method": "Conservative inflated world AABBs, boundary/ground/declared-ceiling clearance; fractions are not connectivity proofs",
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "validated_modes": [],
+      "evidence_root": "runs/three_world_20261026T162219Z"
+    },
+    {
+      "id": "dense_random",
+      "sdf": "worlds/research/dense_random_world.sdf",
+      "world_name": "dense_random_world",
+      "description": "Clustered high-density 3D clutter; protected baseline strip is system calibration only",
+      "generation_seed": 20261026,
+      "scenarios": {
+        "baseline": {
+          "start": [
+            -8,
+            -7.5,
+            2.5
+          ],
+          "goal": [
+            8,
+            -7.5,
+            2.5
+          ],
+          "seed": 42,
+          "jitter": 0.4,
+          "path": "raw",
+          "bounds": [
+            -11.15,
+            -9.15,
+            0.9,
+            11.15,
+            9.15,
+            7.15
+          ],
+          "classification": "UNVERIFIED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {}
+        },
+        "challenging": {
+          "start": [
+            -8,
+            -7.5,
+            2.5
+          ],
+          "goal": [
+            8.5,
+            7,
+            4.5
+          ],
+          "seed": 42,
+          "jitter": 2.5,
+          "path": "raw",
+          "bounds": [
+            -11.15,
+            -9.15,
+            0.9,
+            11.15,
+            9.15,
+            7.15
+          ],
+          "classification": "UNVERIFIED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {}
+        },
+        "stress": {
+          "start": [
+            -8,
+            -7.5,
+            1.5
+          ],
+          "goal": [
+            -1.5,
+            7.5,
+            1.5
+          ],
+          "seed": 42,
+          "jitter": 2.5,
+          "path": "raw",
+          "bounds": [
+            -11.15,
+            -9.15,
+            0.9,
+            11.15,
+            9.15,
+            7.15
+          ],
+          "classification": "UNVERIFIED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {}
+        }
+      },
+      "coordinate_frame": "GAZEBO_WORLD_ENU",
+      "units": "m",
+      "safety": {
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "density": {
+        "analysis_roi": [
+          [
+            -12.0,
+            -10.0,
+            0.0
+          ],
+          [
+            12.0,
+            10.0,
+            8.0
+          ]
+        ],
+        "area_m2": 480.0,
+        "obstacle_count": 90,
+        "physical_shape_types": {
+          "box": 56,
+          "cylinder": 34
+        },
+        "obstacle_count_per_m2": 0.1875,
+        "footprint_union_ratio": 0.2301875,
+        "raster_resolution_m": 0.1,
+        "footprint_method": "Cell-centre union of actual yaw-rotated box/cylinder projections; overhead footprints included",
+        "height_quantiles_m": [
+          0.716591217843,
+          1.5275535184825,
+          2.78109780952,
+          5.00204183291,
+          6.79436765405
+        ],
+        "height_histogram_0_2_4_6_8": [
+          31,
+          28,
+          21,
+          10
+        ],
+        "suspended_obstacles": 13,
+        "free_centre_fraction_by_altitude": {
+          "1.5": 0.14775,
+          "2.5": 0.19366666666666665,
+          "3.5": 0.2638125,
+          "5.0": 0.38154166666666667,
+          "6.5": 0.4334375
+        },
+        "free_space_method": "Conservative inflated world AABBs, boundary/ground/declared-ceiling clearance; fractions are not connectivity proofs",
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "validated_modes": [],
+      "evidence_root": "runs/three_world_20261026T162219Z"
+    }
+  ],
+  "retired_worlds": [
+    {
+      "id": "legacy_sparse",
+      "sdf": "worlds/external_validated/sparse_world_validated.sdf",
+      "reason": "Geometry duplicates Warehouse; retain historical fixture and original evidence",
+      "archive": "config/legacy_external_suite.json",
+      "audit": "runs/three_world_20261026T162219Z/duplicate_geometry.json"
+    }
+  ]
+}

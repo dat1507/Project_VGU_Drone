@@ -1,0 +1,456 @@
+{
+  "schema_version": 1,
+  "active_world_count": 3,
+  "baseline_commit": "d37eaa5bd77c58f2f2f972733f8694f18c0e5200",
+  "planning_budget": {
+    "swarm": 100,
+    "iterations": 200,
+    "internal_waypoints": 15
+  },
+  "worlds": [
+    {
+      "id": "warehouse",
+      "sdf": "simulation_checks/task2_x500_uri/sparse_world.x500_test.sdf",
+      "world_name": "warehouse_world",
+      "description": "Structured indoor planning; established PX4 configuration",
+      "generation_seed": null,
+      "scenarios": {
+        "baseline": {
+          "start": [
+            -6,
+            -4,
+            3.2
+          ],
+          "goal": [
+            6,
+            4,
+            3.2
+          ],
+          "seed": 42,
+          "jitter": 0.4,
+          "path": "raw",
+          "bounds": null,
+          "classification": "PX4_VALIDATED",
+          "recommended_mode": "px4",
+          "px4_actually_tested": true,
+          "evidence": {
+            "px4": "runs/random8_20261026T164418Z/demo_px4_regression_warehouse_warehouse_baseline_both_seed42",
+            "replay": "runs/random8_20261026T164418Z/demo_replay_regression_warehouse_baseline_both_seed42"
+          }
+        },
+        "challenging": {
+          "start": [
+            -3,
+            3.5,
+            2.7
+          ],
+          "goal": [
+            3,
+            3.5,
+            2.7
+          ],
+          "seed": 42,
+          "jitter": 0.4,
+          "path": "raw",
+          "bounds": [
+            -6,
+            1,
+            1.1,
+            6,
+            7.5,
+            4.5
+          ],
+          "classification": "PLANNING_VALIDATED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {
+            "planning": "runs/three_world_20261026T162219Z/plan_warehouse_challenging_both_seed42"
+          }
+        },
+        "stress": {
+          "start": [
+            -3,
+            3.5,
+            1.6
+          ],
+          "goal": [
+            3,
+            3.5,
+            1.6
+          ],
+          "seed": 42,
+          "jitter": 2.5,
+          "path": "raw",
+          "bounds": [
+            -6,
+            1,
+            1.1,
+            6,
+            7.5,
+            4.5
+          ],
+          "classification": "BLOCKED_COLLISION",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {
+            "planning": "runs/three_world_20261026T162219Z/plan_warehouse_stress_both_seed42"
+          }
+        }
+      },
+      "coordinate_frame": "GAZEBO_WORLD_ENU",
+      "units": "m",
+      "safety": {
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "density": {
+        "analysis_roi": [
+          [
+            -15.0,
+            -12.0,
+            0.0
+          ],
+          [
+            15.0,
+            12.0,
+            8.0
+          ]
+        ],
+        "area_m2": 720.0,
+        "obstacle_count": 14,
+        "physical_shape_types": {
+          "box": 14
+        },
+        "obstacle_count_per_m2": 0.019444444444444445,
+        "footprint_union_ratio": 0.03816666666666667,
+        "raster_resolution_m": 0.1,
+        "footprint_method": "Cell-centre union of actual yaw-rotated box/cylinder projections; overhead footprints included",
+        "height_quantiles_m": [
+          1.0,
+          1.25,
+          2.0,
+          2.0,
+          2.0
+        ],
+        "height_histogram_0_2_4_6_8": [
+          4,
+          10,
+          0,
+          0
+        ],
+        "suspended_obstacles": 0,
+        "free_centre_fraction_by_altitude": {
+          "1.5": 0.6829861111111111,
+          "2.5": 0.7384861111111111,
+          "3.5": 0.8765138888888889,
+          "5.0": 0.8765138888888889,
+          "6.5": 0.8765138888888889
+        },
+        "free_space_method": "Conservative inflated world AABBs, boundary/ground/declared-ceiling clearance; fractions are not connectivity proofs",
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "validated_modes": [
+        "planning",
+        "replay",
+        "px4"
+      ],
+      "evidence_root": "runs/random8_20261026T164418Z",
+      "historical_evidence_root": "runs/three_world_20261026T162219Z"
+    },
+    {
+      "id": "obstacle",
+      "sdf": "worlds/external_validated/obstacle_world_validated.sdf",
+      "world_name": "default",
+      "description": "Pillar avoidance with constrained cruise height",
+      "generation_seed": null,
+      "scenarios": {
+        "baseline": {
+          "start": [
+            0,
+            -2,
+            2.5
+          ],
+          "goal": [
+            8,
+            -2,
+            2.5
+          ],
+          "seed": 42,
+          "jitter": 0.4,
+          "path": "raw",
+          "bounds": [
+            -3,
+            -4,
+            1,
+            10,
+            8,
+            4.5
+          ],
+          "classification": "PX4_VALIDATED",
+          "recommended_mode": "px4",
+          "px4_actually_tested": true,
+          "evidence": {
+            "px4": "runs/random8_20261026T164418Z/demo_px4_regression_obstacle_obstacle_baseline_both_seed42",
+            "replay": "runs/random8_20261026T164418Z/demo_replay_regression_obstacle_baseline_both_seed42"
+          }
+        },
+        "challenging": {
+          "start": [
+            0,
+            2,
+            2.5
+          ],
+          "goal": [
+            8,
+            5,
+            2.5
+          ],
+          "seed": 42,
+          "jitter": 2.5,
+          "path": "raw",
+          "bounds": [
+            -3,
+            -4,
+            1,
+            10,
+            8,
+            4.5
+          ],
+          "classification": "PLANNING_VALIDATED",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {
+            "planning": "runs/three_world_20261026T162219Z/plan_obstacle_challenging_both_seed42"
+          }
+        },
+        "stress": {
+          "start": [
+            0,
+            2,
+            1.2
+          ],
+          "goal": [
+            8,
+            5,
+            1.2
+          ],
+          "seed": 42,
+          "jitter": 0.4,
+          "path": "raw",
+          "bounds": [
+            -3,
+            -4,
+            1,
+            10,
+            8,
+            4.5
+          ],
+          "classification": "BLOCKED_COLLISION",
+          "recommended_mode": "planning",
+          "px4_actually_tested": false,
+          "evidence": {
+            "planning": "runs/three_world_20261026T162219Z/plan_obstacle_stress_both_seed42"
+          }
+        }
+      },
+      "coordinate_frame": "GAZEBO_WORLD_ENU",
+      "units": "m",
+      "safety": {
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "density": {
+        "analysis_roi": [
+          [
+            -3.0,
+            -4.0,
+            0.0
+          ],
+          [
+            10.0,
+            8.0,
+            8.0
+          ]
+        ],
+        "area_m2": 156.0,
+        "obstacle_count": 2,
+        "physical_shape_types": {
+          "cylinder": 2
+        },
+        "obstacle_count_per_m2": 0.01282051282051282,
+        "footprint_union_ratio": 0.006666666666666667,
+        "raster_resolution_m": 0.1,
+        "footprint_method": "Cell-centre union of actual yaw-rotated box/cylinder projections; overhead footprints included",
+        "height_quantiles_m": [
+          5.0,
+          5.0,
+          5.0,
+          5.0,
+          5.0
+        ],
+        "height_histogram_0_2_4_6_8": [
+          0,
+          0,
+          2,
+          0
+        ],
+        "suspended_obstacles": 0,
+        "free_centre_fraction_by_altitude": {
+          "1.5": 0.6659615384615385,
+          "2.5": 0.6659615384615385,
+          "3.5": 0.6659615384615385,
+          "5.0": 0.6659615384615385,
+          "6.5": 0.7460897435897436
+        },
+        "free_space_method": "Conservative inflated world AABBs, boundary/ground/declared-ceiling clearance; fractions are not connectivity proofs",
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "validated_modes": [
+        "planning",
+        "replay",
+        "px4"
+      ],
+      "evidence_root": "runs/random8_20261026T164418Z",
+      "historical_evidence_root": "runs/three_world_20261026T162219Z"
+    },
+    {
+      "id": "random8",
+      "sdf": "worlds/research/random_8_obstacles.sdf",
+      "world_name": "random8_obstacles",
+      "description": "Random 8 Obstacles: clear visible PSO detour; no reserved straight-flight corridor",
+      "generation_seed": 20261026,
+      "scenarios": {
+        "baseline": {
+          "start": [
+            1.4028292902822455,
+            2.7048069089999998,
+            2.5
+          ],
+          "goal": [
+            8.331032520557756,
+            -1.2951930909999998,
+            2.5
+          ],
+          "seed": 43,
+          "jitter": 2.0,
+          "path": "raw",
+          "bounds": [
+            -9.15,
+            -7.15,
+            1.8,
+            9.15,
+            7.15,
+            3.2
+          ],
+          "planning_budget": {
+            "swarm": 100,
+            "iterations": 200,
+            "internal_waypoints": 3
+          },
+          "show_direct_reference": true,
+          "camera_pose": [
+            0,
+            -7,
+            24,
+            0,
+            1.27,
+            1.57079632679
+          ],
+          "classification": "PX4_VALIDATED",
+          "recommended_mode": "px4",
+          "px4_actually_tested": true,
+          "blocking_obstacles": [
+            "random8_cylinder_007::body::collision"
+          ],
+          "direct_line_collision": true,
+          "straight_distance_m": 8.0,
+          "geometric_feasibility": "ESTABLISHED",
+          "evidence": {
+            "selection": "runs/random8_20261026T164418Z/candidate_search_seed43/selected_scenario.json",
+            "replay": "runs/random8_20261026T164418Z/demo_replay_release_view_random8_baseline_both_seed43",
+            "px4": "runs/random8_20261026T164418Z/demo_px4_release_view_random8_baseline_both_seed43",
+            "audit": "runs/random8_20261026T164418Z/release_evidence_verified.json"
+          }
+        }
+      },
+      "coordinate_frame": "GAZEBO_WORLD_ENU",
+      "units": "m",
+      "safety": {
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "density": {
+        "analysis_roi": [
+          [
+            -10.0,
+            -8.0,
+            0.0
+          ],
+          [
+            10.0,
+            8.0,
+            8.0
+          ]
+        ],
+        "area_m2": 320.0,
+        "obstacle_count": 8,
+        "physical_shape_types": {
+          "cylinder": 4,
+          "box": 4
+        },
+        "obstacle_count_per_m2": 0.025,
+        "footprint_union_ratio": 0.047625,
+        "raster_resolution_m": 0.1,
+        "footprint_method": "Cell-centre union of actual yaw-rotated box/cylinder projections; overhead footprints included",
+        "height_quantiles_m": [
+          3.657756204,
+          4.48873161299,
+          5.1427107076350005,
+          5.809616289592499,
+          6.4827921591
+        ],
+        "height_histogram_0_2_4_6_8": [
+          0,
+          2,
+          5,
+          1
+        ],
+        "suspended_obstacles": 0,
+        "free_centre_fraction_by_altitude": {
+          "1.5": 0.5456875,
+          "2.5": 0.5456875,
+          "3.5": 0.5456875,
+          "5.0": 0.5983125,
+          "6.5": 0.71565625
+        },
+        "free_space_method": "Conservative inflated world AABBs, boundary/ground/declared-ceiling clearance; fractions are not connectivity proofs",
+        "radius_m": 0.6,
+        "margin_m": 0.25
+      },
+      "validated_modes": [
+        "planning",
+        "replay",
+        "px4"
+      ],
+      "evidence_root": "runs/random8_20261026T164418Z"
+    }
+  ],
+  "retired_worlds": [
+    {
+      "id": "legacy_sparse",
+      "sdf": "worlds/external_validated/sparse_world_validated.sdf",
+      "reason": "Geometry duplicates Warehouse; retain historical fixture and original evidence",
+      "archive": "config/legacy_external_suite.json",
+      "audit": "runs/three_world_20261026T162219Z/duplicate_geometry.json"
+    },
+    {
+      "id": "dense_random",
+      "sdf": "worlds/research/dense_random_world.sdf",
+      "reason": "Superseded by user request: too cluttered for clear avoidance demonstration",
+      "archived_manifest": "config/research_worlds_dense90_legacy.json",
+      "evidence": "runs/three_world_20261026T162219Z"
+    }
+  ]
+}

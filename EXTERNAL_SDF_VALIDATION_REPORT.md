@@ -1,3 +1,5 @@
+> **Suite hiện hành (2026-10-27):** Warehouse, Obstacle và **Random 8 Obstacles**. Xem [hướng dẫn ba world](THREE_WORLD_SIMULATION_GUIDE_VI.md), [manifest](config/research_worlds.json) và [bằng chứng tránh vật cản](RANDOM8_AVOIDANCE_VALIDATION_REPORT.md). Nội dung/kết quả dưới đây là tài liệu lịch sử của cấu hình đã ghi nhận; Sparse trùng Warehouse và Dense 90 không còn là World 3 đang dùng. Không suy diễn kết quả cũ sang World 3 mới.
+
 # External SDF validation report
 
 Validated 2026-10-26 in the VGU project, branch `feature/pso-gazebo-end-to-end`, starting from clean commit `25b3e4353715f3a3519d082a31e70a4c30cdaa3e`. Both original external files remain intact. No packages, system configuration, firmware or physical hardware were changed. All PX4 work used isolated SITL.

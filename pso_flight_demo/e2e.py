@@ -197,6 +197,8 @@ def parser():
         cmd.add_argument('--show-path-labels',action=argparse.BooleanOptionalAction,default=True)
         cmd.add_argument('--waypoint-indices',action=argparse.BooleanOptionalAction,default=False)
         cmd.add_argument('--show-variants',action='store_true',help='Also show nonselected raw/smoothed route as thin dashed segments')
+        cmd.add_argument('--show-direct-reference',action='store_true',help='Amber dashed A-B visual only; never an execution route')
+        cmd.add_argument('--camera-pose',nargs=6,type=float,metavar=('X','Y','Z','ROLL','PITCH','YAW'),help='Optional Gazebo GUI camera world pose, metres/radians')
         cmd.add_argument('--preview-seconds',type=float,default=5.,help='Display complete paths before movement; seconds, no arming during preview')
         cmd.add_argument('--final-hold',type=float,default=2.,help='Keep comparison visible after movement')
         cmd.add_argument('--markers',action='store_true',help='Legacy alias for --show-paths both --show-waypoints')
@@ -255,7 +257,7 @@ def main(argv=None):
         from .path_overlay import preview,view_points
         if args.command=='plan' and args.preview:
             from .gazebo_runner import GazeboSession
-            with GazeboSession(args.world,out/'preview',gui=True,view_path=view_points(routes,args.show_variants),resource_paths=args.resource_path) as sim:
+            with GazeboSession(args.world,out/'preview',gui=True,view_path=view_points(routes,args.show_variants),resource_paths=args.resource_path,camera_pose=args.camera_pose) as sim:
                 overlay=preview(sim,args,routes,env)
                 overlay.close()
         if args.command=='demo':
@@ -276,7 +278,7 @@ def main(argv=None):
                     write_json(out/f'{algorithm}.json',route)
                 if args.mode=='replay' or (args.mode=='auto' and not route['execution']['success'] and args.fallback=='replay'):
                     try:
-                        with GazeboSession(args.world,out/algorithm/'replay',gui=args.gui,view_path=view_points(routes,args.show_variants),resource_paths=args.resource_path) as sim:
+                        with GazeboSession(args.world,out/algorithm/'replay',gui=args.gui,view_path=view_points(routes,args.show_variants),resource_paths=args.resource_path,camera_pose=args.camera_pose) as sim:
                             overlay=preview(sim,args,routes,env,algorithm)
                             route['execution']=sim.replay(route['selected_waypoints'],algorithm,args.speed,args.fps,args.hold,
                                                          (lambda path:capture(path,owner_pid=sim.gui_process.pid)) if args.screenshots and args.gui else None)

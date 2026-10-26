@@ -1,0 +1,109 @@
+{
+  "obstacle_easy": {
+    "world": "obstacle_world_validated.sdf",
+    "start": [
+      0,
+      -2,
+      2.5
+    ],
+    "goal": [
+      8,
+      -2,
+      2.5
+    ],
+    "jitter": 0.4,
+    "bounds": [
+      -3,
+      -4,
+      1,
+      10,
+      8,
+      4.5
+    ],
+    "straight_line_collision": false
+  },
+  "obstacle_avoidance": {
+    "world": "obstacle_world_validated.sdf",
+    "start": [
+      0,
+      2,
+      2.5
+    ],
+    "goal": [
+      8,
+      5,
+      2.5
+    ],
+    "jitter": 2.5,
+    "bounds": [
+      -3,
+      -4,
+      1,
+      10,
+      8,
+      4.5
+    ],
+    "straight_line_collision": true
+  },
+  "sparse_easy": {
+    "world": "sparse_world_validated.sdf",
+    "start": [
+      -6,
+      -4,
+      3.2
+    ],
+    "goal": [
+      6,
+      4,
+      3.2
+    ],
+    "jitter": 0.4,
+    "straight_line_collision": false
+  },
+  "sparse_low_research_failure": {
+    "world": "sparse_world_validated.sdf",
+    "start": [
+      -3,
+      3.5,
+      1.6
+    ],
+    "goal": [
+      3,
+      3.5,
+      1.6
+    ],
+    "jitter": 2.5,
+    "bounds": [
+      -6,
+      1,
+      1.1,
+      6,
+      7.5,
+      4.5
+    ],
+    "straight_line_collision": true
+  },
+  "sparse_avoidance": {
+    "world": "sparse_world_validated.sdf",
+    "start": [
+      -3,
+      3.5,
+      2.7
+    ],
+    "goal": [
+      3,
+      3.5,
+      2.7
+    ],
+    "jitter": 0.4,
+    "bounds": [
+      -6,
+      1,
+      1.1,
+      6,
+      7.5,
+      4.5
+    ],
+    "straight_line_collision": true
+  }
+}

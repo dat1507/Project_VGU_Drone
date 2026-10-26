@@ -1,0 +1,86 @@
+{
+  "world": "worlds/research/random_8_obstacles.sdf",
+  "world_sha256": "2fea3f5897435c3db94275d0dc9c7e357188134becd590e8fd535b40c8a4efda",
+  "bounds": [
+    -9.15,
+    -7.15,
+    1.8,
+    9.15,
+    7.15,
+    3.2
+  ],
+  "seed": 43,
+  "planning_budget": {
+    "swarm": 100,
+    "iterations": 200,
+    "n_waypoints": 3,
+    "jitter": 2.0,
+    "penalty": 10000.0,
+    "c1": 2.0,
+    "c2": 2.0
+  },
+  "path": "raw",
+  "radius_m": 0.6,
+  "margin_m": 0.25,
+  "criteria": {
+    "direct_blockers": [
+      1,
+      2
+    ],
+    "direct_physical_aabb_clearance_max_m": 0.1,
+    "min_xy_deviation_m": 1.25,
+    "min_detour_m": 0.75,
+    "extra_selection_buffer_min_aabb_m": 0.92,
+    "not_a_replacement_for_collision_checks": true,
+    "min_xy_search_boundary_inset_m": 0.4
+  },
+  "start": [
+    1.4028292902822455,
+    2.7048069089999998,
+    2.5
+  ],
+  "goal": [
+    8.331032520557756,
+    -1.2951930909999998,
+    2.5
+  ],
+  "blocking_obstacles": [
+    "random8_cylinder_007::body::collision"
+  ],
+  "straight_distance_m": 8.0,
+  "search_evidence": "runs/random8_20261026T164418Z/candidate_search_seed43/candidate_search.json",
+  "results": {
+    "standard": {
+      "raw_unsafe": false,
+      "smoothed_unsafe": true,
+      "planning_time_s": 0.08767846699993243,
+      "fitness": 9.131632742809302,
+      "raw_min_aabb_clearance_m": 0.9374342227632165,
+      "raw": {
+        "length_m": 9.131632742809302,
+        "max_xy_deviation_m": 2.0649159179081273,
+        "detour_m": 1.1316327428093018
+      },
+      "smoothed": {
+        "length_m": 9.334836537862127,
+        "max_xy_deviation_m": 2.1731341102386397
+      }
+    },
+    "enhanced": {
+      "raw_unsafe": false,
+      "smoothed_unsafe": false,
+      "planning_time_s": 0.0876077829998394,
+      "fitness": 9.018263168224419,
+      "raw_min_aabb_clearance_m": 0.9305994823581392,
+      "raw": {
+        "length_m": 9.018263168224419,
+        "max_xy_deviation_m": 2.0612698732002412,
+        "detour_m": 1.0182631682244185
+      },
+      "smoothed": {
+        "length_m": 9.19860689452873,
+        "max_xy_deviation_m": 2.149724445310804
+      }
+    }
+  }
+}

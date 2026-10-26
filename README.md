@@ -1,5 +1,7 @@
 # PSO drone simulation
 
+Active three-world suite: **Warehouse / Obstacle / Random 8 Obstacles**. [Vietnamese reproduction guide](THREE_WORLD_SIMULATION_GUIDE_VI.md), [avoidance validation](RANDOM8_AVOIDANCE_VALIDATION_REPORT.md), [central manifest](config/research_worlds.json). Legacy Sparse and Dense 90 evidence is preserved outside the active suite.
+
 Plan Standard and Enhanced PSO routes from arbitrary Gazebo world ENU coordinates, then demonstrate them sequentially as visible Gazebo replay or measured PX4 SITL flight. Original LUT research scripts and legacy flight commands remain available. The planner has no dependency on ROS or a flight controller.
 
 Run commands from the repository root. `python3 -m pso_flight_demo doctor` reports the current installation and desktop socket connectivity. Tested with Ubuntu 24.04, Python 3.12, Gazebo Harmonic 8.15, ROS 2 Jazzy and the installed PX4 1.18 development build. The new planner/replay uses NumPy and installed Gazebo `sdformat14`, `transport13`, `msgs10` Python bindings; SciPy is only needed by the original research scripts. The existing `.venv/bin/python` runs those original scripts and tests. The host's system SciPy and user NumPy are incompatible; this application does not import that SciPy.
@@ -15,7 +17,7 @@ python3 -m pso_flight_demo demo \
   --algorithms both --path auto --mode replay --gui --seed 42
 ```
 
-Use `--algorithms standard` or `--algorithms enhanced` independently. Standard replay is orange, Enhanced replay is blue. Terminal progress labels each algorithm. `--markers` adds the selected polyline; `--screenshots` captures the Gazebo window through XWayland. `--speed 3 --fps 8 --hold 2` controls interpolation and endpoint holds. Replay includes every original vertex and executes sampled cubic output as straight segments. Its quadrotor is a kinematic visual with no collision geometry; it is intentionally able to pass through walls. It never represents PX4 flight.
+Use `--algorithms standard` or `--algorithms enhanced` independently. Planned overlays are cyan (Standard) and magenta (Enhanced); replay vehicle colors are separate from the route legend. Terminal progress labels each algorithm. `--markers` adds the selected polyline; `--screenshots` captures the Gazebo window through XWayland. `--speed 3 --fps 8 --hold 2` controls interpolation and endpoint holds. Replay includes every original vertex and executes sampled cubic output as straight segments. Its quadrotor is a kinematic visual with no collision geometry; it is intentionally able to pass through walls. It never represents PX4 flight.
 
 Each run starts an owned, isolated Gazebo server, runs one algorithm, shuts it down, and starts a fresh simulation for the next algorithm. Existing Gazebo/PX4/DDS sessions are left running. It does not attach to an arbitrary existing instance. Readiness uses service discovery; every replay pose is confirmed using the simulator pose stream. A persistent request-only client avoids blocking transport callback threads. Missing Physics/UserCommands/SceneBroadcaster plugins are added to a generated runtime copy; original SDF is preserved.
 

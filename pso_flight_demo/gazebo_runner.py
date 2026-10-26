@@ -91,7 +91,7 @@ def marker_sdf(name,path,color,collisions=(),waypoints=False,width=.065,dashed=F
 
 
 class GazeboSession:
-    def __init__(self, world, output, gui=False, px4_root=PX4_ROOT, view_path=None, resource_paths=()):
+    def __init__(self, world, output, gui=False, px4_root=PX4_ROOT, view_path=None, resource_paths=(),camera_pose=None):
         self.world = Path(world).resolve()
         self.output = Path(output).resolve()
         self.output.mkdir(parents=True, exist_ok=True)
@@ -106,6 +106,9 @@ class GazeboSession:
         self.env['GZ_SIM_RESOURCE_PATH'] = os.pathsep.join(resources + [self.env.get('GZ_SIM_RESOURCE_PATH','')])
         self.gui = gui
         self.view_path = view_path
+        if camera_pose is not None and (np.asarray(camera_pose).shape!=(6,) or not np.isfinite(camera_pose).all()):
+            raise ValueError('Camera requires six finite world coordinates/radians')
+        self.camera_pose=camera_pose
         self.processes, self.handles = [], []
         self.positions = {}
         self.lock = threading.Lock()
@@ -179,6 +182,7 @@ class GazeboSession:
                 # Include near-side endpoints and label panels in perspective.
                 distance=max(9.,float(np.linalg.norm(np.ptp(points,axis=0)))*1.65)
                 camera=f'{center[0]} {center[1]-distance} {center[2]+distance*.85} 0 0.705 1.5708'
+                if self.camera_pose is not None:camera=' '.join(map(str,self.camera_pose))
                 config=re.sub(r'<camera_pose>.*?</camera_pose>',f'<camera_pose>{camera}</camera_pose>',config)
                 config=re.sub(r'<plugin filename="ComponentInspector".*?</plugin>', '',config,flags=re.S)
                 config=re.sub(r'<plugin filename="EntityTree".*?</plugin>', '',config,flags=re.S)
@@ -187,7 +191,7 @@ class GazeboSession:
                 time.sleep(5)
                 if self.gui_process.poll() is not None:raise RuntimeError('Gazebo GUI exited; inspect gazebo_gui.log')
             (self.output/'session.json').write_text(json.dumps(dict(world=str(self.world), world_name=self.name,
-                partition=self.env['GZ_PARTITION'], server_pid=self.server.pid, gui_requested=self.gui), indent=2))
+                partition=self.env['GZ_PARTITION'], server_pid=self.server.pid, gui_requested=self.gui,camera_pose=self.camera_pose), indent=2))
             return self
         except BaseException:
             self.__exit__(None,None,None)

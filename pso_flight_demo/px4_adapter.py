@@ -54,7 +54,7 @@ def execute(args,world,environment,route,output,routes=None):
     write_json(output/'flight_config.json',config)
     from .path_overlay import preview,view_points
     references=routes or [route]
-    with GazeboSession(derived,output/'gazebo',gui=args.gui,px4_root=px4_root,view_path=view_points(references,args.show_variants),resource_paths=[Path(args.world).resolve().parent,*args.resource_path]) as sim:
+    with GazeboSession(derived,output/'gazebo',gui=args.gui,px4_root=px4_root,view_path=view_points(references,args.show_variants),resource_paths=[Path(args.world).resolve().parent,*args.resource_path],camera_pose=getattr(args,'camera_pose',None)) as sim:
         # Keep replay/planning in the caller's venv; only flight subprocesses use ROS Python.
         _,native_env,_,_=runtime_settings
         sim.env.update({key:native_env[key] for key in ('PATH','PYTHONPATH') if key in native_env})

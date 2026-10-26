@@ -1,4 +1,8 @@
-"""Execute isolated GUI demonstrations; preserve each command/log/result.
+"""Historical external-SDF suite (includes retired duplicate Sparse).
+
+Active three-world suite: scripts/research_benchmark.py; see
+THREE_WORLD_SIMULATION_GUIDE_VI.md. Preserve historical reproduction commands.
+Execute isolated GUI demonstrations; preserve each command/log/result.
 
 No fallback, tolerance override, algorithm change or PX4 parameter change is
 used. A nonzero flight result remains a failure and the suite continues with
