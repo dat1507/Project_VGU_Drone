@@ -44,7 +44,10 @@ class RuntimeTests(unittest.TestCase):
 
     def test_failed_execution_is_visible_and_returns_nonzero(self):
         from pso_flight_demo.e2e import main
-        route=dict(algorithm='standard',selected_path='raw',feasible=True,execution=dict(mode=None,success=False))
+        route=dict(algorithm='standard',selected_path='raw',feasible=True,execution=dict(mode=None,success=False),
+                   raw=dict(length_m=1.,safety_inflated_collision=False),
+                   smoothed=dict(length_m=1.,safety_inflated_collision=False),
+                   selected_waypoints=[[0,0,2],[1,0,2]],planning_time_s=.01,fitness=1.)
         with tempfile.TemporaryDirectory() as temp, \
              patch('pso_flight_demo.e2e.plan',return_value=(None,None,[route])), \
              patch('pso_flight_demo.e2e.doctor',return_value={}), \

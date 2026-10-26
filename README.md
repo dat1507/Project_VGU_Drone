@@ -102,3 +102,11 @@ Primary references: [SDFormat pose semantics](https://sdformat.org/tutorials/spe
 ## Version control
 
 Original source is preserved in baseline commit `6eb66de7a2e9c242bd0ee571c49fb2ba334f6b81`; implementation is on `feature/pso-gazebo-end-to-end`. The designated remote is `https://github.com/dat1507/Project_VGU_Drone.git`. No history was removed or force-pushed. Publication status and exact remaining blockers are recorded in the local acceptance report. Generated investigations, credentials, environments and simulation output remain outside tracked source.
+
+## Gazebo PSO visual comparison
+
+See [the Vietnamese visual comparison guide](PSO_GAZEBO_VISUAL_COMPARISON_GUIDE_VI.md)
+for tested SDF/A–B selection, simultaneous cyan Standard / magenta Enhanced
+overlays, waypoint indices, collision highlights, preview, Replay, and PX4 SITL
+with a measured white flight trail. `--markers` remains supported; overlays are
+shown by default and can be disabled with `--show-paths none`.

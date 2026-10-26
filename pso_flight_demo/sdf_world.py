@@ -25,6 +25,7 @@ class SDFWorld:
     diagnostics: list = field(default_factory=list)
     resources: dict = field(default_factory=dict)
     vehicle_names: list = field(default_factory=list)
+    geometry_types: dict = field(default_factory=dict)
 
     def environment(self, start, goal, radius=.6, margin=.25, bounds=None):
         points = np.array([vector(start),vector(goal)])
@@ -72,16 +73,33 @@ def load_sdf(path, resource_paths=()):
     if orientation!='ENU' or heading!=0:raise ValueError('Only zero-heading ENU worlds supported')
     search=[path.parent,*map(Path,resource_paths),*map(Path,filter(None,os.environ.get('GZ_SIM_RESOURCE_PATH','').split(os.pathsep))),
             Path(os.environ.get('PSO_PX4_ROOT',str(Path.home()/'PX4-Autopilot')))/'Tools/simulation/gz/models']
-    resources={}
-    def find(uri):
+    resources={};resource_notes=[]
+    def find(uri,base=None):
         suffix=uri.removeprefix('model://').removeprefix('file://')
-        candidates=[Path(suffix)] if Path(suffix).is_absolute() else [p/suffix for p in search]
+        candidates=[Path(suffix)] if Path(suffix).is_absolute() else [p/suffix for p in ([base] if base else [])+search]
         for candidate in candidates:
             if candidate.is_dir():candidate=candidate/'model.sdf'
             if candidate.is_file():
                 resources[str(candidate.resolve())]=hashlib.sha256(candidate.read_bytes()).hexdigest()
                 return str(candidate.resolve())
         return ''
+    # libsdformat can retain unresolved render resources. Reject these before
+    # launching Gazebo, including transitive includes and visual-only meshes.
+    visited=set()
+    def resources_in(document,base):
+        legacy_scripts={id(e) for e in document.findall('.//material/script/uri')}
+        for element in document.findall('.//uri'):
+            uri=(element.text or '').strip()
+            resolved=find(uri,base)
+            if not resolved:
+                if id(element) in legacy_scripts:
+                    resource_notes.append(f'Unresolved legacy material script (not collision geometry): {uri} in {base}; Harmonic uses SDF material colors')
+                    continue
+                raise ValueError(f'Unresolved SDF resource: {uri!r} referenced from {base}')
+            asset=Path(resolved)
+            if asset.suffix.lower()=='.sdf' and resolved not in visited:
+                visited.add(resolved);resources_in(ET.parse(asset).getroot(),asset.parent)
+    resources_in(xml,path.parent)
     cfg=sdf.ParserConfig();cfg.set_find_callback(find)
     root=sdf.Root();root.load(str(path),cfg)
     world=root.world_by_index(0)
@@ -89,17 +107,21 @@ def load_sdf(path, resource_paths=()):
     gravity=xyz(world.gravity())
     if not np.isfinite(gravity).all() or abs(gravity[0])+abs(gravity[1])>1e-7 or gravity[2]>=0:
         raise ValueError('World requires gravity aligned with ENU -Z')
-    boxes=[];floors=[];notes=[];vehicles=[]
+    boxes=[];floors=[];notes=list(resource_notes);vehicles=[];types={}
     def walk(m,parent=Pose3d(),prefix='',inherited=False):
         name=prefix+m.name();pose=parent*m.semantic_pose().resolve()
         if m.name() in ('x500','x500_0') and not m.static():
             vehicles.append(name);notes.append(f'Excluded execution vehicle: {name}');return
         static=inherited or m.static()
         if not static:raise ValueError(f'Unsupported moving obstacle: {name}')
+        if m.plugins():raise ValueError(f'Obstacle model plugins are unsupported (may move geometry): {name}')
+        if any(str(m.joint_by_index(i).type()).split('.')[-1]!='FIXED' for i in range(m.joint_count())):
+            raise ValueError(f'Unsupported articulated obstacle: {name}')
         for i in range(m.link_count()):
             link=m.link_by_index(i);lp=pose*link.semantic_pose().resolve()
             for j in range(link.collision_count()):
                 c=link.collision_by_index(j);cp=lp*c.semantic_pose().resolve();g=c.geometry()
+                kind=str(g.type()).split('.')[-1].lower();types[kind]=types.get(kind,0)+1
                 rotation=np.column_stack([xyz(cp.rot().rotate_vector(Vector3d(*v))) for v in np.eye(3)])
                 position=xyz(cp.pos());label=name+'::'+link.name()+'::'+c.name()
                 if g.box_shape() is not None:
@@ -116,7 +138,7 @@ def load_sdf(path, resource_paths=()):
                     if not np.allclose(normal,[0,0,1]):raise ValueError(f'Unsupported non-floor plane: {label}')
                     floors.append(float(position[2]));continue
                 elif g.mesh_shape() is not None:
-                    mesh=g.mesh_shape();resolved=find(mesh.uri())
+                    mesh=g.mesh_shape();resolved=find(mesh.uri(),Path(g.mesh_shape().file_path()).parent if hasattr(g.mesh_shape(),'file_path') else path.parent)
                     if not resolved:raise ValueError(f'Unresolved collision mesh: {mesh.uri()}')
                     if mesh.submesh():raise ValueError('Mesh submesh selection is unsupported')
                     vertices=mesh_vertices(Path(resolved))*xyz(mesh.scale())
@@ -127,5 +149,31 @@ def load_sdf(path, resource_paths=()):
                 boxes.append(AABB(label,tuple(coords.min(0)),tuple(coords.max(0))))
         for i in range(m.model_count()):walk(m.model_by_index(i),pose,name+'::',static)
     for i in range(world.model_count()):walk(world.model_by_index(i))
+    if floors and not np.allclose(floors,floors[0]):raise ValueError('Multiple floor elevations are unsupported for spawn/landing')
     notes.append('All primitive and mesh obstacles use conservative world AABBs; touching counts as collision')
-    return SDFWorld(world.name(),str(path),hashlib.sha256(raw).hexdigest(),tuple(boxes),max(floors) if floors else None,notes,resources,vehicles)
+    notes.append('World bounds are not defined by SDF: default planner search region is endpoint extrema +/-5 m, clipped to floor and recognized enclosing walls; use --bounds explicitly')
+    notes.append('Visual-only geometry is not an obstacle. Custom world plugins that move geometry are unsupported; inspect them before use. Obstacle model plugins are rejected')
+    notes.append('Only local resources are resolved; included model directories must provide model.sdf. Remote Fuel resources must be downloaded and supplied with --resource-path')
+    return SDFWorld(world.name(),str(path),hashlib.sha256(raw).hexdigest(),tuple(boxes),max(floors) if floors else None,notes,resources,vehicles,types)
+
+
+def inspect_world(path,resource_paths=()):
+    report=dict(sdf_file=str(Path(path).resolve()),world_name=None,usable_for_replay=False,
+                resource_resolution_errors=[],validation_errors=[],coordinate_frame='Gazebo world ENU, metres, Z up',
+                physical_world_bounds=None)
+    try:
+        xml=ET.parse(path).getroot();wx=xml.find('world')
+        if wx is not None:report['world_name']=wx.get('name')
+        report['source_geometry_types']=sorted({child.tag for g in xml.findall('.//geometry') for child in g})
+        world=load_sdf(path,resource_paths)
+        report.update(world_name=world.name,usable_for_replay=True,geometry_types=world.geometry_types,
+            static_obstacles=[dict(name=b.name,lower=b.lower,upper=b.upper) for b in world.boxes],
+            static_obstacle_count=len(world.boxes),floor_z=world.floor_z,sha256=world.sha256,
+            resources=world.resources,excluded_execution_vehicles=world.vehicle_names,
+            limitations=world.diagnostics,
+            px4_setup=dict(horizontal_floor_available=world.floor_z is not None,
+                requires='doctor --px4, x500 assets, supported floor, collision-free spawn/takeoff and goal/landing columns; runtime copy adds sensor plugins and georeference'))
+    except Exception as exc:
+        message=f'{type(exc).__name__}: {exc}';report['validation_errors'].append(message)
+        if 'resource' in message.lower() or 'mesh' in message.lower():report['resource_resolution_errors'].append(message)
+    return report

@@ -53,19 +53,40 @@ def drone_sdf(name, color='1 0.4 0.05 1'):
     return ET.tostring(model, encoding='unicode')
 
 
-def marker_sdf(name,path,color):
+def marker_sdf(name,path,color,collisions=(),waypoints=False,width=.065,dashed=False):
     root=ET.Element('sdf',version='1.9');model=ET.SubElement(root,'model',name=name)
     ET.SubElement(model,'static').text='true';link=ET.SubElement(model,'link',name='route')
+    arc_length=0.
     for i,(a,b) in enumerate(zip(path,path[1:])):
         a,b=np.array(a),np.array(b);delta=b-a;distance=float(np.linalg.norm(delta))
         if distance<1e-9:continue
-        visual=ET.SubElement(link,'visual',name=f'segment_{i}')
-        midpoint=(a+b)/2;yaw=math.atan2(delta[1],delta[0]);pitch=-math.atan2(delta[2],np.linalg.norm(delta[:2]))
-        ET.SubElement(visual,'pose').text=' '.join(map(str,[*midpoint,0,pitch,yaw]))
-        geometry=ET.SubElement(visual,'geometry');box=ET.SubElement(geometry,'box')
-        ET.SubElement(box,'size').text=f'{distance} .035 .035'
-        material=ET.SubElement(visual,'material')
-        ET.SubElement(material,'ambient').text=color;ET.SubElement(material,'diffuse').text=color
+        # Dash each segment in space; never hide an entire colliding segment.
+        spans=[(0.,distance)]
+        if dashed and i not in collisions:
+            starts=np.arange(math.floor(arc_length/.28)*.28,arc_length+distance,.28)
+            spans=[(max(s,arc_length)-arc_length,min(s+.16,arc_length+distance)-arc_length) for s in starts]
+            spans=[(a,b) for a,b in spans if b-a>1e-9]
+        arc_length+=distance
+        for j,(begin,end) in enumerate(spans):
+            visual=ET.SubElement(link,'visual',name=f'segment_{i}' if not dashed else f'segment_{i}_dash_{j}')
+            ET.SubElement(visual,'cast_shadows').text='false'
+            midpoint=a+delta*((begin+end)/2/distance)
+            yaw=math.atan2(delta[1],delta[0]);pitch=-math.atan2(delta[2],np.linalg.norm(delta[:2]))
+            ET.SubElement(visual,'pose').text=' '.join(map(str,[*midpoint,0,pitch,yaw]))
+            geometry=ET.SubElement(visual,'geometry');box=ET.SubElement(geometry,'box')
+            ET.SubElement(box,'size').text=f'{end-begin} {width} {width}'
+            material=ET.SubElement(visual,'material')
+            rgba='1 0.03 0.02 1' if i in collisions else color
+            for key in ('ambient','diffuse','emissive'):ET.SubElement(material,key).text=rgba
+    if waypoints:
+        for i,p in enumerate(path):
+            visual=ET.SubElement(link,'visual',name=f'waypoint_{i}')
+            ET.SubElement(visual,'pose').text=' '.join(map(str,[*p,0,0,0]))
+            ET.SubElement(visual,'cast_shadows').text='false'
+            geometry=ET.SubElement(visual,'geometry');sphere=ET.SubElement(geometry,'sphere')
+            ET.SubElement(sphere,'radius').text='.095'
+            material=ET.SubElement(visual,'material')
+            for key in ('ambient','diffuse','emissive'):ET.SubElement(material,key).text=color
     return ET.tostring(root,encoding='unicode')
 
 
@@ -155,7 +176,8 @@ class GazeboSession:
                 config = config.replace('show_again="true"','show_again="false"')
                 points=np.array(self.view_path if self.view_path is not None else [[0,0,2],[3,3,3]],float)
                 center=(points.min(0)+points.max(0))/2
-                distance=max(7.,float(np.ptp(points,axis=0)[:2].max())*1.15)
+                # Include near-side endpoints and label panels in perspective.
+                distance=max(9.,float(np.linalg.norm(np.ptp(points,axis=0)))*1.65)
                 camera=f'{center[0]} {center[1]-distance} {center[2]+distance*.85} 0 0.705 1.5708'
                 config=re.sub(r'<camera_pose>.*?</camera_pose>',f'<camera_pose>{camera}</camera_pose>',config)
                 config=re.sub(r'<plugin filename="ComponentInspector".*?</plugin>', '',config,flags=re.S)
@@ -172,7 +194,7 @@ class GazeboSession:
             raise
 
     def request(self, suffix, req, reply='Boolean', timeout=4000):
-        payload=dict(service=f'/world/{self.name}/{suffix}',module=req.__class__.__module__,
+        payload=dict(service=suffix if suffix.startswith('/') else f'/world/{self.name}/{suffix}',module=req.__class__.__module__,
                      **{'class':req.__class__.__name__},request=base64.b64encode(req.SerializeToString()).decode(),
                      reply=reply,timeout=timeout)
         self.worker.stdin.write(json.dumps(payload)+'\n');self.worker.stdin.flush()
@@ -210,7 +232,7 @@ class GazeboSession:
         route = Route(algorithm, tuple(map(tuple,path)), {})
         frames = timeline(route, speed=speed, fps=fps, hold=hold)
         name = 'pso_replay_' + algorithm
-        color='1 0.4 0.05 1' if algorithm != 'enhanced' else '0.05 0.7 1 1'
+        color='0.02 0.85 1 1' if algorithm != 'enhanced' else '1 0.08 0.8 1'
         self.create_drone(name,color)
         if markers:
             from gz.msgs10.entity_factory_pb2 import EntityFactory
@@ -225,6 +247,7 @@ class GazeboSession:
                 sent = time.monotonic()
                 self.set_pose(name,point)
                 received,sim_time,actual = self.measure(name,point,sent)
+                if getattr(self,'overlay',None):self.overlay.track(actual,source='gazebo_measured_replay_pose')
                 records.append(dict(wall_s=received-began,sim_time_s=sim_time,
                     x_enu_m=actual[0],y_enu_m=actual[1],z_enu_m=actual[2],
                     target_x=point[0],target_y=point[1],target_z=point[2],
@@ -236,7 +259,8 @@ class GazeboSession:
             distance = sum(math.dist([a[k] for k in ('x_enu_m','y_enu_m','z_enu_m')],
                                     [b[k] for k in ('x_enu_m','y_enu_m','z_enu_m')]) for a,b in zip(records,records[1:]))
             return dict(mode='replay', success=True, px4_flight=False, measured_samples=len(records),
-                        actual_traveled_m=distance, final_enu=actual, max_tracking_error_m=max(r['error_m'] for r in records))
+                        actual_traveled_m=distance, final_enu=actual, goal_error_m=math.dist(actual,path[-1]),
+                        status='REPLAY_COMPLETED',max_tracking_error_m=max(r['error_m'] for r in records))
         finally:
             if records:
                 with (self.output/f'{algorithm}_replay_telemetry.csv').open('w') as file:
@@ -257,6 +281,7 @@ class GazeboSession:
                     try:p.wait(timeout=3)
                     except subprocess.TimeoutExpired:
                         os.killpg(p.pid,signal.SIGKILL);p.wait(timeout=3)
+        if getattr(self,'sensor_witness',None):self.sensor_witness.close()
         if self.node:
             self.node.unsubscribe(f'/world/{self.name}/pose/info')
         if getattr(self,'previous_partition',None) is None: os.environ.pop('GZ_PARTITION',None)

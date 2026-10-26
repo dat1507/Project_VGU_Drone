@@ -29,7 +29,7 @@ def simulation_world(source,output,vehicle_names):
     target=output/'sitl_world.sdf';tree.write(target,encoding='unicode');return target
 
 
-def execute(args,world,environment,route,output):
+def execute(args,world,environment,route,output,routes=None):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False)
     if args.allow_collisions:raise ValueError('Collision-tolerant option is restricted to replay')
     if world.floor_z is None:raise ValueError('PX4 spawning requires a supported horizontal floor')
@@ -52,7 +52,9 @@ def execute(args,world,environment,route,output):
         output=str(output),floor_z=world.floor_z,bounds=route['bounds'],radius=args.radius,margin=args.margin,
         obstacles=[dict(name=b.name,lower=b.lower,upper=b.upper) for b in world.boxes])
     write_json(output/'flight_config.json',config)
-    with GazeboSession(derived,output/'gazebo',gui=args.gui,px4_root=px4_root,view_path=route['selected_waypoints'],resource_paths=[Path(args.world).resolve().parent,*args.resource_path]) as sim:
+    from .path_overlay import preview,view_points
+    references=routes or [route]
+    with GazeboSession(derived,output/'gazebo',gui=args.gui,px4_root=px4_root,view_path=view_points(references,args.show_variants),resource_paths=[Path(args.world).resolve().parent,*args.resource_path]) as sim:
         # Keep replay/planning in the caller's venv; only flight subprocesses use ROS Python.
         _,native_env,_,_=runtime_settings
         sim.env.update({key:native_env[key] for key in ('PATH','PYTHONPATH') if key in native_env})
@@ -65,8 +67,13 @@ def execute(args,world,environment,route,output):
         from .geometry import FlightEnvironment
         placement=FlightEnvironment(world.boxes,[*environment.lower[:2],world.floor_z-.5],environment.upper,args.radius,args.margin)
         if placement.collision_mask([spawn,route['start']])[0]:raise ValueError('Spawn/takeoff column intersects inflated obstacles')
+        # Every fresh Gazebo session receives BOTH references, before PX4 starts.
+        overlay=preview(sim,args,references,environment,route['algorithm'])
         include=f'<sdf version="1.9"><include><uri>model://x500</uri><name>pso_x500</name><pose>{spawn[0]} {spawn[1]} {spawn[2]} 0 0 0</pose></include></sdf>'
         sim.request('create',EntityFactory(sdf=include,name='pso_x500',allow_renaming=False))
+        from .sensor_witness import SensorWitness
+        sim.sensor_witness=SensorWitness(sim)
+        sim.sensor_witness.wait()
         sim.env.update(ROS_DOMAIN_ID=str(domain),ROS_LOCALHOST_ONLY='1',PX4_SYS_AUTOSTART='4001',
             PX4_SIM_MODEL='gz_x500',PX4_GZ_STANDALONE='1',PX4_GZ_WORLD=world.name,PX4_GZ_MODEL_NAME='pso_x500',
             PX4_UXRCE_DDS_NS='pso_sitl',PX4_UXRCE_DDS_PORT=str(port),HEADLESS='1',PX4_SIM_SPEED_FACTOR='1',
@@ -78,6 +85,8 @@ def execute(args,world,environment,route,output):
         px4=sim.spawn_process([str(binary),'-i',str(instance),'-d','-w',str(runtime),str(px4_root/'build/px4_sitl_default/etc')], 'px4.log',cwd=runtime)
         config['px4_pid']=px4.pid;config['px4_binary']=str(binary)
         write_json(output/'flight_config.json',config)
+        track=(output/'measured_track.jsonl').open('w+')
+        sim.handles.append(track)
         worker=sim.spawn_process(worker_command(runtime_settings,output/'flight_config.json'),
                                  'offboard.log',cwd=Path(__file__).resolve().parents[1])
         console=(sim.output/'offboard.log').open()
@@ -90,11 +99,13 @@ def execute(args,world,environment,route,output):
             if agent.poll() is not None:raise RuntimeError(f'DDS agent exited with code {agent.returncode}; inspect {sim.output/"xrce_agent.log"}')
             if args.gui and args.screenshots and time.monotonic()-last_capture>10:
                 from .screenshot import capture
-                try:capture(output/f"px4_{int(time.monotonic())}.png")
+                try:capture(output/f"px4_{int(time.monotonic())}.png",owner_pid=sim.gui_process.pid)
                 except Exception as exc:
                     with (output/"screenshot_errors.log").open("a") as file:file.write(str(exc)+"\n")
                 last_capture=time.monotonic()
             for line in console.readlines():print(f"[{route['algorithm']}] {line.rstrip()}",flush=True)
+            for line in track.readlines():
+                sample=json.loads(line);overlay.track(sample['point'],source=sample['source'])
             time.sleep(.2)
         for line in console.readlines():print(f"[{route['algorithm']}] {line.rstrip()}",flush=True)
         console.close()
@@ -109,4 +120,9 @@ def execute(args,world,environment,route,output):
             execution['error']=execution.get('error') or f'Offboard worker exited {worker.returncode}'
         sim.exit_reason='flight_completed' if execution['success'] else 'flight_failed: '+str(execution.get('error'))
         write_json(result,execution)
+        time.sleep(args.final_hold)
+        if args.gui and args.screenshots:
+            from .screenshot import capture
+            capture(sim.output/'final_comparison.png',owner_pid=sim.gui_process.pid)
+        overlay.close()
         return execution

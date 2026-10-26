@@ -109,6 +109,8 @@ def execute(config):
     collision_env=FlightEnvironment(boxes,[config['bounds'][0][0],config['bounds'][0][1],config['floor_z']-.5],
                                     config['bounds'][1],config['radius'],0.)
     previous_point=None;last_state=None
+    track_file=(out/'measured_track.jsonl').open('a')
+    track_at=0.
     def status_snapshot(now, **extra):
         payload=dict(state=state,utc=datetime.now(timezone.utc).isoformat(),wall_s=now-started,
                      waypoint=index,odometry_samples=odometry_samples,**extra)
@@ -150,6 +152,10 @@ def execute(config):
             target=offset+enu_to_ned(route[min(index,len(route)-1)])
             if state in ('warmup','mode','arm','follow','hover'):publish(target)
             actual_enu=ned_to_enu(np.array([p.x,p.y,p.z])-offset)
+            if now-track_at>.3:
+                track_file.write(json.dumps(dict(point=actual_enu.tolist(),source='px4_local_position_anchored_enu',
+                    odometry_timestamp=int(samples['odometry'].timestamp)))+'\n')
+                track_file.flush();track_at=now
             distance=float(np.linalg.norm(actual_enu-route[min(index,len(route)-1)]))
             if previous_point is not None and collision_env.collision_mask([previous_point,t['point']])[0]:
                 raise RuntimeError('Measured vehicle envelope intersects obstacle AABB/bounds')
@@ -210,6 +216,7 @@ def execute(config):
                 spin()
                 if 'land' in samples and samples['land'].landed:break
     finally:
+        track_file.close()
         result=dict(mode='px4',success=success,px4_flight=success,route_completed=route_completed,
                     status='LANDED_AFTER_ROUTE' if success else 'FAILED',error=failure,measured_samples=len(records),
                     commands=commands,acknowledgements=acks,events=events,waypoint_arrivals=arrivals,
