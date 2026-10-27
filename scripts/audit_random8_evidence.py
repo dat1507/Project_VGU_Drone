@@ -18,6 +18,7 @@ from scripts.audit_visual_comparison import audit
 from scripts.audit_external_evidence import geometry_check
 from scripts.select_random8_demo import minimum_aabb_clearance
 from pso_flight_demo.sdf_world import load_sdf
+from pso_flight_demo.geometry import FlightEnvironment
 
 
 def verify(run):
@@ -53,6 +54,12 @@ def verify(run):
         points = np.array([[float(row[k]) for k in ('x_enu_m', 'y_enu_m', 'z_enu_m')] for row in rows])
         clearance = minimum_aabb_clearance(points, world.boxes)
         assert clearance >= .85, f'Measured trajectory violates .85 m obstacle buffer: {clearance}'
+        config = json.loads((file.parent / 'flight_config.json').read_text())
+        measured_env = FlightEnvironment(world.boxes,
+            [*config['bounds'][0][:2],config['floor_z']-.5],config['bounds'][1],.6,.25)
+        assert not measured_env.collision_mask(points)[0], (
+            'Measured trajectory intersects a safety-inflated AABB or leaves bounds; '
+            'Euclidean clearance alone does not certify conservative AABB corners')
         assert rows[-1]['landed'] == 'True' and rows[-1]['armed'] == 'False'
         spawn_file = file.parent / 'gazebo/vehicle_spawn_audit.json'
         if spawn_file.exists():
@@ -71,7 +78,6 @@ def verify(run):
             adapter = (ROOT / 'pso_flight_demo/px4_adapter.py').read_text()
             spawn_call = "sim.request('create',EntityFactory(sdf=include,name='pso_x500'"
             assert adapter.count(spawn_call) == 1
-            config = json.loads((file.parent / 'flight_config.json').read_text())
             assert config['model'] == 'pso_x500'
             px4_log = (file.parent / 'gazebo/px4.log').read_text()
             assert f'world: {config["world"]}, model: pso_x500' in px4_log
@@ -80,6 +86,7 @@ def verify(run):
             live_scene_snapshot = False
         report['measured_flights'].append(dict(telemetry=str(file), samples=len(points),
             min_continuous_physical_aabb_clearance_m=clearance,
+            measured_inflated_aabb_collision=False,radius_m=.6,margin_m=.25,
             landed=True, disarmed=True, single_x500=True,
             live_scene_snapshot=live_scene_snapshot,spawn_verification=spawn.get('evidence','Scene readback')))
     return report

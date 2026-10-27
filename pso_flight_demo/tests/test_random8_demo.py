@@ -10,7 +10,7 @@ from scripts.generate_dense_random_world import generate,save
 from scripts.prepare_external_worlds import canonical
 from scripts.research_benchmark import load_manifest,argv,px4_candidate_preflight
 from scripts.select_random8_demo import minimum_aabb_clearance,detour
-from scripts.search_random8_multi_obstacle import max_3d_deviation
+from scripts.search_random8_multi_obstacle import max_3d_deviation,cylinder_geometry,cylinder_route_analysis,minimum_aabb_linf_clearance
 from pso_flight_demo.sdf_world import load_sdf
 from pso_flight_demo.planner import PlannerConfig,run
 from pso_flight_demo.geometry import AABB
@@ -109,6 +109,40 @@ class Random8Tests(unittest.TestCase):
         bad=dict(s,path='smoothed')
         with self.assertRaisesRegex(ValueError,'explicitly select raw'):
             px4_candidate_preflight(w,bad)
+
+    def test_cylinder_scenario_blocks_all_four_but_only_three_constrain_local_turns(self):
+        data=load_manifest();w=next(x for x in data['worlds'] if x['id']=='random8')
+        s=w['scenarios']['cylinders_avoidance'];world=load_sdf(ROOT/w['sdf'])
+        env=world.environment(s['start'],s['goal'],.6,.25,s['bounds'])
+        cylinders=cylinder_geometry(world);self.assertEqual(len(cylinders),4)
+        a=np.array(s['start']);b=np.array(s['goal']);d=b[:2]-a[:2]
+        for c in cylinders:
+            centre=np.array(c['pose_enu_rpy'][:2]);t=np.clip((centre-a[:2])@d/(d@d),0,1)
+            radial_gap=np.linalg.norm(a[:2]+t*d-centre)-c['radius_m']
+            self.assertLess(radial_gap,.6)  # Even the vehicle radius, before the safety margin, is obstructed.
+            box=next(box for box in world.boxes if box.name==c['name'])
+            self.assertTrue(FlightEnvironment([box],env.lower,env.upper,.6,.25).collision_mask([a,b])[0])
+        witness=establish_route(env,a,b,resolution=.5)
+        self.assertEqual(witness['status'],'ESTABLISHED')
+        self.assertFalse(env.collision_mask(witness['path'])[0])
+        checked=px4_candidate_preflight(w,s)
+        for route in checked.values():
+            path=np.array(route['raw_waypoints'])
+            self.assertFalse(env.collision_mask(path)[0])
+            self.assertGreaterEqual(minimum_aabb_clearance(path,world.boxes),.95)
+            stats=detour(path,a,b);self.assertGreater(stats['max_xy_deviation_m'],3.)
+            self.assertGreater(stats['length_m']-np.linalg.norm(b-a),3.)
+            analysis=cylinder_route_analysis(path,world,cylinders)
+            constrained=[name for name,item in analysis.items() if item['removal_shortcut_blocked_at_waypoint_indices']]
+            self.assertEqual(set(constrained),set(s['individually_local_shortcut_constraining_cylinders']))
+            self.assertFalse(analysis[s['interior_cluster_cylinder']]['removal_shortcut_blocked_at_waypoint_indices'])
+
+    def test_euclidean_clearance_does_not_certify_an_inflated_aabb_corner(self):
+        box=AABB('corner',(-1,-1,-1),(1,1,1));path=[[1.7,1.7,0],[2.,2.,0]]
+        self.assertGreater(minimum_aabb_clearance(path,[box]),.85)
+        self.assertTrue(FlightEnvironment([box],[-5]*3,[5]*3,.6,.25).collision_mask(path)[0])
+        self.assertAlmostEqual(minimum_aabb_linf_clearance(path,[box]),.7,places=8)
+        self.assertFalse(FlightEnvironment([box],[-5]*3,[5]*3,.6,.25).collision_mask([[1.9,1.9,0],[2,2,0]])[0])
 
     def test_continuous_clearance_detects_segment_interior_not_just_waypoints(self):
         box=AABB('block',(-1,-1,-1),(1,1,1))

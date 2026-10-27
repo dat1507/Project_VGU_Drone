@@ -52,6 +52,44 @@ python scripts/research_benchmark.py demo --world random8 --scenario multi_obsta
 
 Replay dùng cả hai đường, waypoint index, vạch A→B hổ phách đứt, vùng va chạm đỏ và camera xiên nhìn đủ khu vực. Ảnh và overlay đã kiểm tra bằng mắt tại runs/random8_20261027T_multi/replay/demo_replay_camera32_random8_multi_obstacle_both_seed42/.
 
+### World 3: `cylinders_avoidance` — đi vòng cụm bốn hình trụ
+
+Cặp mới dùng **A `(2,-4,2.5)` → B `(6,7,2.5)`**, cùng seed **42**, jitter **3 m**, swarm **100**, **200** iterations, **4 waypoint nội bộ** (6 điểm kể cả A/B), `--path raw`. Bounds tâm drone: `(-9.15,-7.15,1.8)` → `(9.15,7.15,3.2)`. Radius **0.60 m**, margin **0.25 m** giữ nguyên. Hai cột cất cánh/hạ cánh đã kiểm tra không cắt vật cản.
+
+Đường trực tiếp dài **11.705 m**, cắt vùng inflate của **cả bốn cylinder 000, 002, 003, 007**. Khoảng cách XY từ đường tâm tới mặt trụ lần lượt là **0.521, 0.513, 0.028, 0.429 m**: đều nhỏ hơn radius drone 0.60 m, chưa tính margin. Vì vậy nét đứt có thể nằm ngoài mặt trụ thật trên ảnh nhưng drone bay theo nó vẫn không đủ khoảng trống. A* 3D độc lập (lưới 0.5 m, kiểm tra toàn đoạn) xác nhận lối thay thế; A* không khởi tạo PSO.
+
+Standard raw dài **15.519 m**, detour **3.814 m**, lệch XY tối đa **3.341 m**. Enhanced raw dài **15.566 m**, detour **3.861 m**, lệch XY **3.417 m**. Cả hai raw an toàn; cả hai spline smoothed va chạm. Các đường vòng qua **phía Đông của cụm trụ**. Thử bỏ từng waypoint nội bộ cho thấy cylinder **003, 007, 002** chặn các shortcut cục bộ; cylinder **000** nằm phía trong cụm, không tạo một góc tránh riêng trong hai đường này. Không diễn giải thành bốn lần tránh độc lập, hoặc kết luận thuật toán nào luôn tốt hơn.
+
+Sau bước thiết lập môi trường ở mục 1, chạy trên Ubuntu Desktop:
+
+```bash
+python -m pso_flight_demo doctor --px4
+python -m pso_flight_demo inspect-world --world worlds/research/random_8_obstacles.sdf
+python scripts/research_benchmark.py check --world random8 --scenario cylinders_avoidance --output-root runs/manual_cylinders_check_01
+python scripts/research_benchmark.py plan --world random8 --scenario cylinders_avoidance --seeds 42 --output-root runs/manual_cylinders_plan_01
+python scripts/research_benchmark.py demo --world random8 --scenario cylinders_avoidance --mode replay --algorithms both --output-root runs/manual_cylinders_replay_01
+```
+
+**Trạng thái: REPLAY_VALIDATED, chưa phải PX4-validated cho cả hai thuật toán.** Lệnh PX4 bên dưới tái lập một thử nghiệm SITL đã chạy: cả hai đều cất cánh, đạt 6/6 waypoint, tới goal, hạ cánh và disarm; nhưng Enhanced lấn góc AABB đã inflate của cylinder 003 trên 5 đoạn đo. Standard PASS trong một flight. Clearance Euclid tối thiểu là 1.078/0.996 m; kiểm tra AABB đầy đủ vẫn FAIL cho Enhanced (inflation đồng đều tối đa chỉ 0.711 m, dưới 0.85 m). Không coi việc tới goal là chứng nhận an toàn. Dùng Replay cho demo được xác nhận; lệnh PX4 là ca nghiên cứu lỗi tracking, không phải demo an toàn đã thông qua cho cả hai.
+
+Lệnh sau tái lập **thử nghiệm lỗi tracking đã ghi nhận**, chỉ trong SITL:
+
+```bash
+python scripts/research_benchmark.py demo --world random8 --scenario cylinders_avoidance --mode px4 --algorithms both --output-root runs/manual_cylinders_px4_01
+```
+
+Wrapper lấy đúng A/B và budget từ manifest, bật hai đường, waypoint indices, vạch A/B trực tiếp, ảnh và vệt đo. Replay còn bật `--show-variants` để thấy đoạn spline va chạm màu đỏ. Camera **`0 -2 24 0 1.49 1.57079632679`** nhìn gần từ trên xuống, ảnh trước chuyển động thấy đủ 8 vật cản và hành lang phía Đông. Trong PX4, overlay hai đường được tạo lại cho mỗi flight; trắng là vệt odometry đo được, không phải waypoint đặt trước.
+
+Evidence: `runs/random8_cylinders_20261027/`. Replay cuối: `replay_topdown/demo_replay_random8_cylinders_avoidance_both_seed42/`; PX4: `px4/demo_px4_random8_cylinders_avoidance_both_seed42/`. Đọc [báo cáo hình trụ](RANDOM8_CYLINDERS_AVOIDANCE_REPORT.md), **`final_validation.json`**, `route_geometry.png`, `planned_actual_geometry.png`, `*/px4/telemetry.csv` và `*/px4/execution.json`. `evidence_audit.json` cũ chỉ kiểm tra khoảng cách Euclid, đã bị thay thế bởi `first_flight_safety_review.json`; không dùng PASS cũ để kết luận an toàn. Ứng viên thất bại được giữ ở các thư mục `search_*`; không chỉ lưu lần thành công.
+
+Tái lập tìm kiếm hữu hạn (không mở Gazebo, không arming):
+
+```bash
+python scripts/search_random8_multi_obstacle.py --target cylinders --max-scenarios 1 --selection-clearance .95 --output runs/manual_cylinders_search_01
+```
+
+`--selection-clearance .95` là tiêu chí chọn thêm khoảng dự phòng; inflation collision vẫn **0.85 m**. Thử nghiệm đòi dự phòng 1.10 m đã được lưu riêng, không được diễn giải là PSO luôn tìm được đường an toàn. Khi đổi A/B hoặc seed, phải chạy lại check/plan và không dùng nhãn PX4-validated của ca cũ cho ca mới.
+
 ## 3. Kiểm tra hình học và lập kế hoạch trước khi bay
 
 ```bash

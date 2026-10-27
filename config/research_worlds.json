@@ -441,6 +441,92 @@
             "replay",
             "px4"
           ]
+        },
+        "cylinders_avoidance": {
+          "start": [
+            2.0,
+            -4.0,
+            2.5
+          ],
+          "goal": [
+            6.0,
+            7.0,
+            2.5
+          ],
+          "seed": 42,
+          "jitter": 3.0,
+          "path": "raw",
+          "bounds": [
+            -9.15,
+            -7.15,
+            1.8,
+            9.15,
+            7.15,
+            3.2
+          ],
+          "planning_budget": {
+            "swarm": 100,
+            "iterations": 200,
+            "internal_waypoints": 4
+          },
+          "show_direct_reference": true,
+          "camera_pose": [
+            0,
+            -2,
+            24,
+            0,
+            1.49,
+            1.57079632679
+          ],
+          "classification": "REPLAY_VALIDATED",
+          "recommended_mode": "replay",
+          "px4_actually_tested": true,
+          "direct_blocking_obstacles": [
+            "random8_cylinder_000::body::collision",
+            "random8_cylinder_002::body::collision",
+            "random8_cylinder_003::body::collision",
+            "random8_cylinder_007::body::collision"
+          ],
+          "direct_expanded_circular_blockers": [
+            "random8_cylinder_000::body::collision",
+            "random8_cylinder_002::body::collision",
+            "random8_cylinder_003::body::collision",
+            "random8_cylinder_007::body::collision"
+          ],
+          "direct_line_collision": true,
+          "straight_distance_m": 11.704699910719626,
+          "geometric_feasibility": "ESTABLISHED",
+          "individually_local_shortcut_constraining_cylinders": [
+            "random8_cylinder_002::body::collision",
+            "random8_cylinder_003::body::collision",
+            "random8_cylinder_007::body::collision"
+          ],
+          "interior_cluster_cylinder": "random8_cylinder_000::body::collision",
+          "evidence": {
+            "search": "runs/random8_cylinders_20261027/search_final/selected_scenario.json",
+            "geometry": "runs/random8_cylinders_20261027/search_final/cylinder_geometry.json",
+            "failed_trials": [
+              "runs/random8_cylinders_20261027/search_tracking_reserve",
+              "runs/random8_cylinders_20261027/search_seed_refinement",
+              "runs/random8_cylinders_20261027/search_tracking_corners",
+              "runs/random8_cylinders_20261027/search_early_budget",
+              "runs/random8_cylinders_20261027/search_altitude_tracking",
+              "runs/random8_cylinders_20261027/search_swarm_tracking"
+            ],
+            "planning": "runs/random8_cylinders_20261027/planning/plan_random8_cylinders_avoidance_both_seed42",
+            "replay": "runs/random8_cylinders_20261027/replay_topdown/demo_replay_random8_cylinders_avoidance_both_seed42",
+            "px4": "runs/random8_cylinders_20261027/px4/demo_px4_random8_cylinders_avoidance_both_seed42",
+            "audit": "runs/random8_cylinders_20261027/final_validation.json",
+            "px4_clearance_failure": "runs/random8_cylinders_20261027/first_flight_safety_review.json"
+          },
+          "validated_modes": [
+            "planning",
+            "replay"
+          ],
+          "px4_safety_status": {
+            "standard": "PASS_SINGLE_RUN",
+            "enhanced": "FAIL_INFLATED_AABB_CLEARANCE"
+          }
         }
       },
       "coordinate_frame": "GAZEBO_WORLD_ENU",

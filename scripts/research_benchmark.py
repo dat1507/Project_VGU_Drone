@@ -93,7 +93,7 @@ def main():
     parser.add_argument('action',choices=['inspect','check','plan','demo','suite'])
     parser.add_argument('--manifest',type=Path,default=MANIFEST)
     parser.add_argument('--world',choices=['all','warehouse','obstacle','random8'],default='all')
-    parser.add_argument('--scenario',choices=['all','baseline','challenging','stress','multi_obstacle'],default='all')
+    parser.add_argument('--scenario',choices=['all','baseline','challenging','stress','multi_obstacle','cylinders_avoidance'],default='all')
     parser.add_argument('--mode',choices=['replay','px4'],default='replay')
     parser.add_argument('--algorithms',choices=['standard','enhanced','both'],default='both')
     parser.add_argument('--seeds',nargs='+',type=int,default=[42])
