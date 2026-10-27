@@ -373,6 +373,74 @@
             "px4": "runs/random8_20261026T164418Z/demo_px4_release_view_random8_baseline_both_seed43",
             "audit": "runs/random8_20261026T164418Z/release_evidence_verified.json"
           }
+        },
+        "multi_obstacle": {
+          "start": [
+            2.0,
+            6.0,
+            2.5
+          ],
+          "goal": [
+            -5.0,
+            0.0,
+            2.5
+          ],
+          "seed": 42,
+          "jitter": 3.0,
+          "path": "raw",
+          "bounds": [
+            -9.15,
+            -7.15,
+            1.8,
+            9.15,
+            7.15,
+            3.2
+          ],
+          "planning_budget": {
+            "swarm": 100,
+            "iterations": 200,
+            "internal_waypoints": 8
+          },
+          "show_direct_reference": true,
+          "camera_pose": [
+            0,
+            -10,
+            32,
+            0,
+            1.25,
+            1.57079632679
+          ],
+          "classification": "PX4_VALIDATED",
+          "recommended_mode": "px4",
+          "px4_actually_tested": true,
+          "direct_blocking_obstacles": [
+            "random8_box_001::body::collision",
+            "random8_box_006::body::collision"
+          ],
+          "selected_path_near_obstacles": [
+            "random8_box_001::body::collision",
+            "random8_box_005::body::collision",
+            "random8_box_006::body::collision"
+          ],
+          "direct_line_collision": true,
+          "straight_distance_m": 9.219544457292887,
+          "geometric_feasibility": "ESTABLISHED",
+          "evidence": {
+            "search": "runs/random8_20261027T_multi/search_71_selected_v2/search/selected_scenario.json",
+            "failed_trials": "runs/random8_20261027T_multi/search_71_selected_v2/search/candidate_trials.jsonl",
+            "planning": "runs/random8_20261027T_multi/planning/plan_random8_multi_obstacle_both_seed42",
+            "replay": "runs/random8_20261027T_multi/replay/demo_replay_camera32_random8_multi_obstacle_both_seed42",
+            "px4": "runs/random8_20261027T_multi/px4_safe_trial/demo_px4_random8_multi_obstacle_both_seed42",
+            "audit": "runs/random8_20261027T_multi/multi_obstacle_evidence_audit.json",
+            "geometry": "runs/random8_20261027T_multi/search_71_selected_v2/search/obstacle_geometry.json",
+            "prior_boundary_rejection": "runs/random8_20261027T_multi/search_71_interior/candidate_25_prior_boundary_rejected.json",
+            "sandbox_spawn_failure": "runs/random8_20261027T_multi/precheck/demo_px4_prescreen_random8_multi_obstacle_both_seed42/summary.json"
+          },
+          "validated_modes": [
+            "planning",
+            "replay",
+            "px4"
+          ]
         }
       },
       "coordinate_frame": "GAZEBO_WORLD_ENU",

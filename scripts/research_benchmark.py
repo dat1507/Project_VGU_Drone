@@ -15,6 +15,7 @@ sys.path.insert(0,str(ROOT))
 from pso_flight_demo.sdf_world import load_sdf,inspect_world
 from pso_flight_demo.research_geometry import establish_route
 from pso_flight_demo.e2e import validate_px4_scenario
+from pso_flight_demo.planner import PlannerConfig,run
 from types import SimpleNamespace
 
 MANIFEST=ROOT/'config/research_worlds.json'
@@ -57,6 +58,26 @@ def witness(world,scenario,output):
     output.write_text(json.dumps(report,indent=2)+'\n');return report
 
 
+def px4_candidate_preflight(world_cfg,scenario):
+    """Allow an explicitly run nonbaseline SITL only after rechecking both raw paths."""
+    if scenario.get('path')!='raw':
+        raise ValueError('Nonbaseline PX4 candidate must explicitly select raw paths')
+    loaded=load_sdf(ROOT/world_cfg['sdf']);safety=world_cfg['safety']
+    env=loaded.environment(scenario['start'],scenario['goal'],safety['radius_m'],safety['margin_m'],scenario.get('bounds'))
+    validate_px4_scenario(loaded,env,scenario['start'],scenario['goal'],
+        SimpleNamespace(radius=safety['radius_m'],margin=safety['margin_m'],allow_collisions=False))
+    budget=scenario.get('planning_budget',{})
+    cfg=PlannerConfig(swarm=budget.get('swarm',100),iterations=budget.get('iterations',200),
+        n_waypoints=budget.get('internal_waypoints',15),jitter=scenario['jitter'])
+    results={}
+    for name,algorithm in [('standard','baseline'),('enhanced','enhanced')]:
+        plan=run(env,scenario['start'],scenario['goal'],env.lower,env.upper,algorithm,scenario['seed'],cfg)
+        if env.collision_mask(plan.path)[0]:
+            raise ValueError(f'{name} raw PSO route is not collision-free; PX4 candidate refused')
+        results[name]=dict(raw_waypoints=plan.path.tolist(),fitness=plan.fitness)
+    return results
+
+
 def execute(command,root,tag,metadata):
     output=root/tag;log=root/(tag+'.log')
     if output.exists() or log.exists():raise FileExistsError('Choose a new output root/label; evidence already exists: '+tag)
@@ -72,7 +93,7 @@ def main():
     parser.add_argument('action',choices=['inspect','check','plan','demo','suite'])
     parser.add_argument('--manifest',type=Path,default=MANIFEST)
     parser.add_argument('--world',choices=['all','warehouse','obstacle','random8'],default='all')
-    parser.add_argument('--scenario',choices=['all','baseline','challenging','stress'],default='all')
+    parser.add_argument('--scenario',choices=['all','baseline','challenging','stress','multi_obstacle'],default='all')
     parser.add_argument('--mode',choices=['replay','px4'],default='replay')
     parser.add_argument('--algorithms',choices=['standard','enhanced','both'],default='both')
     parser.add_argument('--seeds',nargs='+',type=int,default=[42])
@@ -95,7 +116,11 @@ def main():
         for name in names:
             scenario=world['scenarios'][name]
             if args.mode=='px4' and args.action in ('demo','suite') and name!='baseline':
-                parser.error('Research/stress PX4 is not validated; only baseline may be executed by this wrapper')
+                try:
+                    route_check=px4_candidate_preflight(world,scenario)
+                    print(f'PX4 candidate preflight PASS: both selected raw PSO paths clear for {world["id"]}/{name}',flush=True)
+                except (ValueError,RuntimeError) as exc:
+                    parser.error(f'PX4 candidate preflight failed: {exc}')
             context=json.dumps(dict(source_sha256=load_sdf(ROOT/world["sdf"]).sha256,scenario=scenario,safety=world["safety"]),sort_keys=True)
             key=hashlib.sha256(context.encode()).hexdigest()[:12]
             check_file=root/f'connectivity_{world["id"]}_{name}_{key}.json'

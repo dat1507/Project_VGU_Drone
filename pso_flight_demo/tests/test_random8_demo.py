@@ -8,8 +8,9 @@ import numpy as np
 
 from scripts.generate_dense_random_world import generate,save
 from scripts.prepare_external_worlds import canonical
-from scripts.research_benchmark import load_manifest,argv
+from scripts.research_benchmark import load_manifest,argv,px4_candidate_preflight
 from scripts.select_random8_demo import minimum_aabb_clearance,detour
+from scripts.search_random8_multi_obstacle import max_3d_deviation
 from pso_flight_demo.sdf_world import load_sdf
 from pso_flight_demo.planner import PlannerConfig,run
 from pso_flight_demo.geometry import AABB
@@ -70,6 +71,44 @@ class Random8Tests(unittest.TestCase):
             self.assertGreater(stats['max_xy_deviation_m'],1.25)
             self.assertGreaterEqual(minimum_aabb_clearance(result.path,world.boxes),.92)
             self.assertAlmostEqual(stats['length_m'],d['results'][name]['raw']['length_m'],places=10)
+
+    def test_multi_obstacle_scenario_hits_two_boxes_and_both_routes_detour_near_them(self):
+        data=load_manifest();world_cfg=next(w for w in data['worlds'] if w['id']=='random8')
+        s=world_cfg['scenarios']['multi_obstacle']
+        world=load_sdf(ROOT/world_cfg['sdf'])
+        env=world.environment(s['start'],s['goal'],.6,.25,s['bounds'])
+        hits=[box.name for box in world.boxes
+              if FlightEnvironment([box],env.lower,env.upper,.6,.25).collision_mask([s['start'],s['goal']])[0]]
+        self.assertEqual(hits,s['direct_blocking_obstacles'])
+        self.assertEqual(len(hits),2)
+        self.assertFalse(env.collision_mask([[s['start'],s['start']],[s['goal'],s['goal']]]).any())
+        witness=establish_route(env,s['start'],s['goal'],resolution=.5)
+        self.assertEqual(witness['status'],'ESTABLISHED')
+        self.assertFalse(env.collision_mask(witness['path'])[0])
+        selected=json.loads((ROOT/s['evidence']['search']).read_text())
+        record=selected['algorithms'][selected['selected_parameter_set']]
+        cfg=s['planning_budget']
+        planner=PlannerConfig(swarm=cfg['swarm'],iterations=cfg['iterations'],
+                              n_waypoints=cfg['internal_waypoints'],jitter=s['jitter'])
+        for name,algorithm in [('standard','baseline'),('enhanced','enhanced')]:
+            expected=np.asarray(record[name]['raw_waypoints'])
+            result=run(env,s['start'],s['goal'],env.lower,env.upper,algorithm,s['seed'],planner)
+            np.testing.assert_allclose(result.path,expected,atol=1e-10)
+            self.assertFalse(env.collision_mask(result.path)[0])
+            self.assertGreaterEqual(minimum_aabb_clearance(result.path,world.boxes),.85)
+            self.assertGreater(max_3d_deviation(result.path,s['start'],s['goal']),1.)
+            self.assertGreaterEqual(sum(minimum_aabb_clearance(result.path,[b])<2.
+                                        for b in world.boxes if b.name in hits),2)
+
+    def test_multi_obstacle_px4_candidate_requires_both_raw_psos_and_clear_endpoints(self):
+        data=load_manifest();w=next(x for x in data['worlds'] if x['id']=='random8')
+        s=w['scenarios']['multi_obstacle'];result=px4_candidate_preflight(w,s)
+        self.assertEqual(set(result),{'standard','enhanced'})
+        for route in result.values():
+            self.assertEqual(len(route['raw_waypoints']),10)
+        bad=dict(s,path='smoothed')
+        with self.assertRaisesRegex(ValueError,'explicitly select raw'):
+            px4_candidate_preflight(w,bad)
 
     def test_continuous_clearance_detects_segment_interior_not_just_waypoints(self):
         box=AABB('block',(-1,-1,-1),(1,1,1))

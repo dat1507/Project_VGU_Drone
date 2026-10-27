@@ -32,6 +32,26 @@ python -m pso_flight_demo inspect-world --world worlds/research/random_8_obstacl
 
 Tọa độ là **Gazebo world ENU, mét, Z hướng lên**, tham chiếu gốc SDF; không phải tọa độ NED PX4. Bộ điều khiển tự neo origin NED vào vị trí Gazebo bằng odometry. Bán kính kiểm tra 0.60 m + biên an toàn 0.25 m. Box xoay/cylinder được bao bằng AABB bảo thủ; đường an toàn theo AABB có thể dài hơn đường đi theo bề mặt thật. Kích thước ground hiển thị không phải tường/vùng bay vật lý; `--bounds` là miền tìm kiếm tâm drone được khai báo.
 
+### World 3: multi-obstacle pair
+
+Dùng kịch bản multi_obstacle khi muốn xem đường bay đi qua một cụm vật cản:
+
+| Start A (ENU m) | Goal B (ENU m) | Seed | Jitter | Swarm × iteration | Waypoint nội bộ |
+|---|---|---:|---:|---:|---:|
+| (2.0, 6.0, 2.5) | (-5.0, 0.0, 2.5) | 42 | 3.0 m | 100 × 200 | 8 |
+
+Đoạn thẳng dài 9.220 m và cắt AABB đã inflate của random8_box_001 và random8_box_006. A* độc lập tìm được lối an toàn trên lưới 0.5 m. Cả hai đường PSO thô đều đi gần hai hộp này; Enhanced còn đi gần random8_box_005. Đây là khoảng cách hình học quan sát được, không khẳng định optimizer đã chủ ý tránh riêng từng vật cản. Đường Standard dài 13.581 m (dài hơn 4.361 m; lệch XY/3D tối đa 1.333/1.506 m), Enhanced dài 11.236 m (dài hơn 2.016 m; lệch XY/3D tối đa 0.891/1.127 m). Hai đường đều collision-free ở mức inflate 0.85 m; khoảng cách Euclid nhỏ nhất tới AABB vật cản thật là 1.042 m. Cả spline smoothed hai thuật toán đều va chạm; chạy raw.
+
+Lệnh kiểm tra, lập kế hoạch và Replay đã chạy:
+
+```bash
+python scripts/research_benchmark.py check --world random8 --scenario multi_obstacle --output-root runs/multi_obstacle_check_01
+python scripts/research_benchmark.py plan --world random8 --scenario multi_obstacle --seeds 42 --output-root runs/multi_obstacle_plan_01
+python scripts/research_benchmark.py demo --world random8 --scenario multi_obstacle --mode replay --algorithms both --output-root runs/multi_obstacle_replay_01
+```
+
+Replay dùng cả hai đường, waypoint index, vạch A→B hổ phách đứt, vùng va chạm đỏ và camera xiên nhìn đủ khu vực. Ảnh và overlay đã kiểm tra bằng mắt tại runs/random8_20261027T_multi/replay/demo_replay_camera32_random8_multi_obstacle_both_seed42/.
+
 ## 3. Kiểm tra hình học và lập kế hoạch trước khi bay
 
 ```bash
@@ -92,6 +112,14 @@ python scripts/research_benchmark.py demo --world random8 --scenario baseline --
 python scripts/research_benchmark.py demo --world warehouse --scenario baseline --mode px4 --algorithms both --output-root runs/manual_warehouse_px4
 python scripts/research_benchmark.py demo --world obstacle --scenario baseline --mode px4 --algorithms both --output-root runs/manual_obstacle_px4
 ```
+
+Sau khi check và plan xác nhận cả hai đường raw an toàn, chạy SITL cho đường nhiều vật cản:
+
+```bash
+python scripts/research_benchmark.py demo --world random8 --scenario multi_obstacle --mode px4 --algorithms both --output-root runs/multi_obstacle_px4_01
+```
+
+Wrapper chạy lại cả hai PSO và chặn SITL nếu raw path va chạm hoặc cột cất cánh/hạ cánh không hợp lệ. Bằng chứng PX4 hoàn tất nằm tại runs/random8_20261027T_multi/px4_safe_trial/; xem report để biết trạng thái waypoint, goal error, clearance, hạ cánh và disarm. Lần prescreen bị sandbox từ chối spawn worker được giữ trong runs/random8_20261027T_multi/precheck/; dùng Terminal Ubuntu Desktop thông thường để chạy lệnh PX4.
 
 Đối chiếu trạng thái thực tế trong [báo cáo](RANDOM8_AVOIDANCE_VALIDATION_REPORT.md) và `config/research_scenarios.csv`. Planning/Replays không được tự gọi là PX4-validated. Phải có takeoff, đủ waypoint, goal error, landing/disarm từ telemetry. Khi báo sensor/EKF, stale odometry, collision/bounds, arming bị từ chối: giữ logs và dừng; không tắt preflight hoặc hạ biên an toàn.
 

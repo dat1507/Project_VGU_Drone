@@ -249,3 +249,96 @@ segment/AABB minimum distance. Genuine GUI/PX4 runs above are additional to test
 report **zero matching owned processes** after flights; cleanup logs have no
 warnings. No unrelated Gazebo/PX4 processes were killed. `git diff --check`
 passes. Commit SHA and final tree status are reported with delivery.
+
+## Follow-up: multi-obstacle scenario
+
+The baseline remains unchanged. The active manifest now includes random8 /
+multi_obstacle.
+
+Start A = (2.0, 6.0, 2.5); Goal B = (-5.0, 0.0, 2.5), Gazebo world ENU
+metres. The straight distance is **9.219544 m**. With unchanged 0.60 m radius
+and 0.25 m margin (0.85 m axis inflation), its physical-AABB distance is
+0.6603 m to random8_box_001 and 0.6241 m to random8_box_006. Both therefore
+intersect distinct safety-inflated AABBs. Both endpoints and PX4 takeoff and
+landing columns pass the existing geometry validator.
+
+Exact centers, poses, dimensions, physical AABBs and inflated AABBs for all
+eight obstacles are saved in
+runs/random8_20261027T_multi/search_71_selected_v2/search/obstacle_geometry.json.
+The SDF hash is unchanged:
+2fea3f5897435c3db94275d0dc9c7e357188134becd590e8fd535b40c8a4efda.
+The independent six-neighbor 3D A* search at 0.5 m expanded 347 nodes and
+established a continuously checked 13.583095 m witness. It did not seed PSO
+and is not a continuous shortest-route proof.
+
+Fair planner parameters for both algorithms: seed 42, swarm 100, 200
+iterations, 8 intermediate waypoints, jitter 3 m; radius 0.60 m, margin
+0.25 m; bounds [-9.15,-7.15,1.8]..[9.15,7.15,3.2]. Both selected raw routes
+stay inside the XY boundary.
+
+| Metric | Standard | Enhanced |
+|---|---:|---:|
+| Selected raw path (m) | 13.580866 | 11.235517 |
+| Extra over direct (m / %) | 4.361322 / 47.3% | 2.015973 / 21.9% |
+| Maximum XY / 3D deviation (m) | 1.333 / 1.506 | 0.891 / 1.127 |
+| Raw collision | No | No |
+| Smoothed collision | **Yes** | **Yes** |
+| Minimum physical-AABB route clearance (m) | 1.0421 | 1.0421 |
+| Planning time (s) | 0.204 | 0.202 |
+
+Both routes pass near the two direct blockers. Their minimum distances to box
+001 are 1.042 m; to box 006, 1.376 m Standard and 1.310 m Enhanced. They also
+pass near box 005 (1.536/1.922 m) and cylinder 000 (1.278 m each). These are
+geometric proximity measurements; they do not establish that PSO made a
+separate causal decision for each obstacle. All waypoints and per-obstacle
+distances are saved in
+runs/random8_20261027T_multi/search_71_selected_v2/search/selected_scenario.json
+and the planner outputs under
+runs/random8_20261027T_multi/planning/plan_random8_multi_obstacle_both_seed42/.
+Both invalid smoothed routes are still displayed with red collision
+highlights; only raw paths are executed.
+
+| Execution | Waypoints | Measured route (m) | Goal error (m) | Cross-track RMS (m) | Minimum measured physical-AABB clearance (m) | Result |
+|---|---:|---:|---:|---:|---:|---|
+| Standard Replay | 10/10 | 13.5809 | 0.000 | 0.000 | — | PASS |
+| Enhanced Replay | 10/10 | 11.2355 | 0.000 | 0.000 | — | PASS |
+| Standard PX4 SITL | 10/10 | 13.4838 | 0.0454 | 0.1373 | 0.979 | PASS |
+| Enhanced PX4 SITL | 10/10 | 11.3831 | 0.0784 | 0.1948 | 0.934 | PASS |
+
+Both SITL flights observed takeoff, passed sensor readiness, reached all
+waypoints, then landed and disarmed. Odometry counts were 640 and 604. Minimum
+measured clearance uses recorded Gazebo-truth segments against physical AABBs;
+the lowest value is 0.084 m above the unchanged 0.85 m inflated-planning
+threshold. That is a modest reserve. This single seed does not establish
+general algorithm superiority.
+
+Replay screenshots and Scene records:
+runs/random8_20261027T_multi/replay/demo_replay_camera32_random8_multi_obstacle_both_seed42/.
+PX4 screenshots and telemetry:
+runs/random8_20261027T_multi/px4_safe_trial/demo_px4_random8_multi_obstacle_both_seed42/.
+Coordinate, eight-obstacle geometry, routes, GUI trail and clearance audit:
+runs/random8_20261027T_multi/multi_obstacle_evidence_audit.json.
+
+No concurrent live Scene observer was attached during these PX4 runs; the
+evidence does not claim a live Scene count of the aircraft. The saved runtime
+world contains no embedded X500, the unchanged adapter contains one X500
+creation request, PX4 logs model pso_x500, and flight odometry records actual
+SITL motion. The sandbox-only prescreen failed before launching simulation
+with EPERM; that NOT_EXECUTED record is retained under
+runs/random8_20261027T_multi/precheck/.
+
+An earlier three-blocker candidate, from (-8,1,2.5) to (1,-6,2.5), was
+rejected because its routes touched the XY search boundary. Its routes remain
+in runs/random8_20261027T_multi/search_71_interior/candidate_25_prior_boundary_rejected.json;
+all other failed candidates are retained in the adjacent trial JSON files.
+
+Reproduction commands from the project root:
+
+```bash
+python scripts/research_benchmark.py plan --world random8 --scenario multi_obstacle --seeds 42 --output-root runs/multi_obstacle_plan_01
+python scripts/research_benchmark.py demo --world random8 --scenario multi_obstacle --mode replay --algorithms both --output-root runs/multi_obstacle_replay_01
+python scripts/research_benchmark.py demo --world random8 --scenario multi_obstacle --mode px4 --algorithms both --output-root runs/multi_obstacle_px4_01
+```
+
+The wrapper replans both raw paths and verifies both collision checks plus
+spawn/landing clearance before it starts nonbaseline PX4 candidates.
