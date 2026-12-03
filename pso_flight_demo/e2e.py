@@ -17,6 +17,7 @@ import time
 import uuid
 import numpy as np
 from .geometry import FlightEnvironment, vector
+from .path_simplify import simplify_path
 from .planner import PlannerConfig, run, spline_polyline
 from .sdf_world import load_sdf
 
@@ -48,13 +49,13 @@ def certificate(path,env):
                 segments_checked=len(path)-1,length_m=length(path))
 
 
-def select_path(raw,smooth,raw_safe,smooth_safe,choice,allow_collisions=False):
-    if choice=='raw':chosen='raw'
-    elif choice=='smoothed':chosen='smoothed'
+def select_path(raw,smooth,raw_safe,smooth_safe,choice,allow_collisions=False,simplified=None,simplified_safe=False):
+    if choice in ('raw','smoothed','simplified'):chosen=choice
     else:chosen='smoothed' if smooth_safe else 'raw'
-    safe=smooth_safe if chosen=='smoothed' else raw_safe
+    if chosen=='simplified' and simplified is None:raise ValueError('simplified route unavailable')
+    safe={'raw':raw_safe,'smoothed':smooth_safe,'simplified':simplified_safe}[chosen]
     if not safe and not allow_collisions:raise ValueError(f'{chosen} route infeasible; inspect collision reports, or use --allow-collisions for replay')
-    return chosen, smooth if chosen=='smoothed' else raw
+    return chosen, {'raw':raw,'smoothed':smooth,'simplified':simplified}[chosen]
 
 
 PLANNER_NAMES={'standard':'baseline','enhanced':'enhanced','enhanced_clearance':'enhanced_clearance'}
@@ -100,11 +101,16 @@ def plan(args,out):
         result=run(env,start,goal,env.lower,env.upper,PLANNER_NAMES[algorithm],args.seed,used)
         elapsed=time.perf_counter()-began
         smooth=spline_polyline(result.path)
-        raw_cert,smooth_cert=certificate(result.path,env),certificate(smooth,env)
+        d_floor=getattr(args,'d_safe',None) or 0.0
+        simple=simplify_path(env,result.path,d_floor=d_floor)
+        raw_cert,smooth_cert,simple_cert=certificate(result.path,env),certificate(smooth,env),certificate(simple.path,env)
         route=dict(algorithm=algorithm,parameters=asdict(used),seed=args.seed,
             coordinate_system='GAZEBO_WORLD_ENU',units='m',start=start.tolist(),goal=goal.tolist(),
             raw_waypoints=result.path.tolist(),smoothed_waypoints=smooth.tolist(),
             raw=raw_cert,smoothed=smooth_cert,endpoint_validation=endpoints,
+            simplified_waypoints=simple.path.tolist(),simplified=simple_cert,
+            simplification=dict(changed=simple.changed,original_waypoints=simple.original_waypoints,reason=simple.reason,
+                                d_floor_m=d_floor,method='certified greedy line-of-sight (path_simplify.py)'),
             planning_time_s=elapsed,fitness=result.fitness,fitness_evaluations=result.fitness_evaluations,
             convergence_history=result.best_history.tolist(),bounds=[env.lower.tolist(),env.upper.tolist()],
             radius_m=args.radius,margin_m=args.margin,sdf_sha256=world.sha256,
@@ -112,14 +118,15 @@ def plan(args,out):
         if algorithm=='enhanced_clearance':route['note']=EXTENSION_NOTE
         try:
             choice,path=select_path(result.path,smooth,not raw_cert['safety_inflated_collision'],
-                                  not smooth_cert['safety_inflated_collision'],args.path,args.allow_collisions)
+                                  not smooth_cert['safety_inflated_collision'],args.path,args.allow_collisions,
+                                  simple.path,not simple_cert['safety_inflated_collision'])
             route.update(selected_path=choice,selected_waypoints=path.tolist(),
                          feasible=not route[choice]['safety_inflated_collision'])
         except ValueError as exc:
             route['selection_error']=str(exc)
             print(f'{algorithm}: rejected {args.path} selection: {exc}. Inspect plan --preview --show-variants; '
                   'collision-tolerant animation requires --mode replay --allow-collisions.',flush=True)
-        for name,points in [('raw',result.path),('smoothed',smooth)]:
+        for name,points in [('raw',result.path),('smoothed',smooth),('simplified',simple.path)]:
             np.savetxt(out/f'{algorithm}_{name}.csv',points,delimiter=',',header='x_enu_m,y_enu_m,z_enu_m',comments='')
         if route['selected_path'] is not None:
             np.savetxt(out/f'{algorithm}_selected.csv',route['selected_waypoints'],delimiter=',',header='x_enu_m,y_enu_m,z_enu_m',comments='')
@@ -200,7 +207,8 @@ def parser():
                          help="both = standard + enhanced (thesis reproduction); all adds enhanced_clearance (extension)")
         cmd.add_argument('--d-safe',type=float,help='enhanced_clearance only: desired clearance beyond radius+margin, m (>0)')
         cmd.add_argument('--clearance-weight',type=float,help='enhanced_clearance only: penalty weight per metre of clearance shortfall (>0)')
-        cmd.add_argument('--path',choices=['raw','smoothed','auto'],default='auto')
+        cmd.add_argument('--path',choices=['raw','smoothed','auto','simplified'],default='auto',
+                         help='simplified = certified line-of-sight shortcut of raw (O3a); auto unchanged (smoothed if safe, else raw)')
         cmd.add_argument('--seed',type=int,default=42)
         cmd.add_argument('--swarm',type=int,default=100)
         cmd.add_argument('--iterations',type=int,default=200)

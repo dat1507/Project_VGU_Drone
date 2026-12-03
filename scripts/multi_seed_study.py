@@ -28,6 +28,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from pso_flight_demo.path_metrics import summarize  # noqa: E402
+from pso_flight_demo.path_simplify import simplify_path  # noqa: E402
 from pso_flight_demo.planner import PlannerConfig, run  # noqa: E402
 from pso_flight_demo.sdf_world import load_sdf  # noqa: E402
 from pso_flight_demo.study_stats import bootstrap_ci, paired_wilcoxon  # noqa: E402
@@ -38,6 +39,7 @@ ALGORITHMS = {'standard': 'baseline', 'enhanced': 'enhanced', 'enhanced_clearanc
 COLUMNS = ['world', 'scenario', 'algorithm', 'seed', 'feasible', 'length_m', 'fitness',
            'convergence_iteration', 'fitness_evaluations', 'planning_time_s', 'min_slack_m',
            'waypoints', 'turn_count', 'max_turn_deg', 'total_turn_deg']
+S_COLUMNS = ['s_length_m', 's_waypoints', 's_turn_count', 's_total_turn_deg', 's_min_slack_m', 's_changed']
 TUNING, CONCLUSION = range(0, 20), range(20, 50)
 EXTENSION_NOTE = 'enhanced_clearance: mở rộng, không thuộc bản tái hiện luận văn'
 
@@ -83,7 +85,13 @@ def build_identity(args, data, manifest_bytes):
                     seeds=parse_seeds(args.seeds), budgets=budgets, non_manifest_budget=non_manifest,
                     d_safe=args.d_safe, lam=args.lam,
                     manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest())
+    if args.simplify:
+        identity['simplify'] = True
     return identity, worlds
+
+
+def columns(identity):
+    return COLUMNS + (S_COLUMNS if identity.get('simplify') else [])
 
 
 def planner_config(budget, scenario, algorithm, identity):
@@ -102,13 +110,13 @@ def fmt_value(value):
     return str(value)
 
 
-def read_rows(path):
+def read_rows(path, expected=None):
     with path.open(newline='') as f:
         reader = csv.reader(f)
         header = next(reader, None)
-        if header != COLUMNS:
+        if header not in (COLUMNS, COLUMNS + S_COLUMNS) or (expected is not None and header != expected):
             raise ValueError(f'Unexpected results.csv header: {header}')
-        return [dict(zip(COLUMNS, r)) for r in reader if len(r) == len(COLUMNS)]
+        return [dict(zip(header, r)) for r in reader if len(r) == len(header)]
 
 
 def key_of(row):
@@ -201,6 +209,24 @@ def section(lines, rows, worlds, algorithms, seeds, title):
         lines.append('')
 
 
+def simplify_section(lines, rows, worlds, algorithms):
+    lines += ['## O3a: đường rút gọn có chứng nhận, seed 20–49', '',
+              'Trước → sau, trung vị [CI 95%] trên seed khả thi của thuật toán (đường gốc va chạm thì không rút gọn).', '',
+              '| world | thuật toán | changed | length_m | waypoints | turn_count | total_turn_deg | min_slack_m |',
+              '|---|---|---|---|---|---|---|---|']
+    pairs = [('length_m', 's_length_m'), ('waypoints', 's_waypoints'), ('turn_count', 's_turn_count'),
+             ('total_turn_deg', 's_total_turn_deg'), ('min_slack_m', 's_min_slack_m')]
+    for world in worlds:
+        for a in algorithms:
+            ok = [r for r in rows if r['world'] == world and r['algorithm'] == a
+                  and int(r['seed']) in CONCLUSION and feasible(r)]
+            changed = sum(r['s_changed'] == 'True' for r in ok)
+            cells = [f'{med_ci([as_float(r, b) for r in ok])} → {med_ci([as_float(r, s) for r in ok])}'
+                     for b, s in pairs]
+            lines.append(f'| {world} | {a} | {changed}/{len(ok)} | ' + ' | '.join(cells) + ' |')
+    lines.append('')
+
+
 def write_report(out, config, rows):
     ident = config['identity']
     algorithms, worlds = ident['algorithms'], ident['worlds']
@@ -220,6 +246,8 @@ def write_report(out, config, rows):
         lines.insert(7, f'- {EXTENSION_NOTE}')
     section(lines, rows, worlds, algorithms, set(CONCLUSION), 'Seed 20–49 (kết luận)')
     section(lines, rows, worlds, algorithms, set(TUNING), 'Seed 0–19 (tinh chỉnh, không dùng để kết luận)')
+    if rows and 's_length_m' in rows[0]:
+        simplify_section(lines, rows, worlds, algorithms)
     lines += ['## Seed manifest (báo riêng)', '',
               '| world | seed | thuật toán | khả thi | length_m | min_slack_m | turn_count |', '|---|---|---|---|---|---|---|']
     for world in worlds:
@@ -250,6 +278,8 @@ def main(argv=None):
     parser.add_argument('--iterations', type=int)
     parser.add_argument('--max-runs', type=int)
     parser.add_argument('--resume', type=Path)
+    parser.add_argument('--simplify', action='store_true',
+                        help='Also certify-simplify each raw route (O3a); d_floor = --d-safe if given, else 0')
     args = parser.parse_args(argv)
     args.algorithms = list(dict.fromkeys(args.algorithms))
     manifest_bytes = MANIFEST.read_bytes()
@@ -271,7 +301,7 @@ def main(argv=None):
             print(f'warning: resuming at commit {git_commit()} (study began at {config.get("git_commit")})',
                   file=sys.stderr)
         drop_partial_line(out / 'results.csv')
-        done = {key_of(r) for r in read_rows(out / 'results.csv')}
+        done = {key_of(r) for r in read_rows(out / 'results.csv', columns(identity))}
     else:
         stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
         out = (args.output_root / f'stats_{stamp}_{args.label}').resolve()
@@ -283,7 +313,7 @@ def main(argv=None):
                       notes=[EXTENSION_NOTE] if 'enhanced_clearance' in identity['algorithms'] else [])
         (out / 'config.json').write_text(json.dumps(config, indent=2) + '\n')
         with (out / 'results.csv').open('x', newline='') as f:
-            csv.writer(f).writerow(COLUMNS)
+            csv.writer(f).writerow(columns(identity))
         done = set()
     print(f'study directory: {out}', flush=True)
 
@@ -313,6 +343,11 @@ def main(argv=None):
                            float(plan.raw_length), float(plan.fitness), int(plan.convergence_iteration),
                            int(plan.fitness_evaluations), elapsed, metrics['min_slack_m'], metrics['waypoints'],
                            metrics['turn_count'], metrics['max_turn_deg'], metrics['total_turn_deg']]
+                    if identity.get('simplify'):
+                        simple = simplify_path(env, plan.path, d_floor=identity['d_safe'] or 0.0)
+                        s_metrics = summarize(env, simple.path)
+                        row += [s_metrics['length_m'], s_metrics['waypoints'], s_metrics['turn_count'],
+                                s_metrics['total_turn_deg'], s_metrics['min_slack_m'], simple.changed]
                     writer.writerow([fmt_value(v) for v in row])
                     f.flush()
                     executed += 1
