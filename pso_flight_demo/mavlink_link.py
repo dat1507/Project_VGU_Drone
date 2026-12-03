@@ -32,6 +32,8 @@ MAV_MODE_FLAG_CUSTOM_MODE_ENABLED = 1
 # (ArduPilot "Copter Commands in Guided Mode").
 POSITION_ONLY_TYPE_MASK = 3576
 HEARTBEAT_PERIOD_S = 1.0
+MAV_SYS_STATUS_PREARM_CHECK = 0x10000000
+SYS_STATUS_MAX_AGE_S = 1.5
 
 
 @dataclass(frozen=True)
@@ -124,6 +126,16 @@ class MavlinkLink:
     def gps_fix(self):
         item = self.latest.get("GPS_RAW_INT")
         return None if item is None else int(item[1].fix_type)
+
+    def prearm_ok(self):
+        """ArduPilot pre-arm result from a fresh SYS_STATUS; None when unknown or stale."""
+        item = self.latest.get("SYS_STATUS")
+        if item is None or self.clock() - item[0] > SYS_STATUS_MAX_AGE_S:
+            return None
+        msg = item[1]
+        return bool(msg.onboard_control_sensors_present & MAV_SYS_STATUS_PREARM_CHECK
+                    and msg.onboard_control_sensors_enabled & MAV_SYS_STATUS_PREARM_CHECK
+                    and msg.onboard_control_sensors_health & MAV_SYS_STATUS_PREARM_CHECK)
 
     def ack(self, command, since):
         for received, result in reversed(self._acks.get(int(command), [])):

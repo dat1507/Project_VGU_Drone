@@ -101,7 +101,7 @@ def main():
         def ready_codes():
             hb = link.heartbeat(); pos = link.local_position(); now = time.monotonic()
             return readiness(dict(heartbeat_age=now - hb.received, system_status=hb.system_status, armed=hb.armed,
-                                  ekf_flags=link.ekf_flags(), gps_fix=link.gps_fix(),
+                                  ekf_flags=link.ekf_flags(), gps_fix=link.gps_fix(), prearm_ok=link.prearm_ok(),
                                   position_age=None if pos is None else now - pos[3], truth_age=0.0))
         ready = wait(link, 90, lambda: ready_codes() == [])
         sys_status = fields(link, 'SYS_STATUS') or {}

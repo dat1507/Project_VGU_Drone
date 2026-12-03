@@ -23,13 +23,14 @@ ROUTE = [[0.0, 0.0, 1.5], [2.0, 0.0, 1.5], [2.0, 2.0, 1.5]]
 
 class FakeVehicle:
     def __init__(self, conn, *, mode_accept=True, arm_result=0, takeoff_ignored=False,
-                 fault=None, speed=1.0, ekf_bias=EKF_BIAS_NED, boot_s=0.0):
+                 fault=None, speed=1.0, ekf_bias=EKF_BIAS_NED, boot_s=0.0, prearm_s=0.0):
         self.conn = conn
         # boot_s > 0: like measured SITL, nothing but HEARTBEAT streams until a
         # SET_MESSAGE_INTERVAL arrives after boot (system_status STANDBY).
         self.boot_until = 1000.0 + boot_s
         self.streaming = boot_s == 0.0
         self.stream_requests_during_boot = 0
+        self.prearm_at = self.boot_until + prearm_s  # ArduPilot pre-arm checks pass from here (e.g. 10 s IMU consistency)
         self.ekf_bias = np.asarray(ekf_bias, float)
         self.t = 1000.0
         self.pos = GROUND_ENU.copy()
@@ -131,6 +132,11 @@ class FakeVehicle:
             self.conn.push(FakeMsg("LOCAL_POSITION_NED", x=x, y=y, z=z, vx=0, vy=0, vz=0, time_boot_ms=self.boot_ms),
                            FakeMsg("EKF_STATUS_REPORT", flags=831),
                            FakeMsg("GPS_RAW_INT", fix_type=6))
+            bit = 0x10000000
+            healthy = self.armed or self.t >= self.prearm_at
+            self.conn.push(FakeMsg("SYS_STATUS", onboard_control_sensors_present=bit,
+                                   onboard_control_sensors_enabled=bit,
+                                   onboard_control_sensors_health=bit if healthy else 0))
 
 
 def config(output, obstacles=()):
@@ -189,6 +195,19 @@ class ArduPilotWorkerTests(unittest.TestCase):
         self.assertEqual(self.sim.stream_requests_during_boot, 0)
         self.assertEqual(len([m for m in conn.sent_named("command_long_send") if m["command"] == 511]), 4)
         self.assertGreaterEqual(result["stream_requests"][0]["sent"], self.sim.boot_until)
+
+    def test_waits_for_ardupilot_prearm_before_guided(self):
+        # Measured 2026-12-03: ARM sent seconds after boot was rejected "Arm: Accels inconsistent".
+        result, conn, link = self.fly(boot_s=1.0, prearm_s=12.0)
+        self.assertTrue(result["success"], result["error"])
+        self.assertGreaterEqual(link.commands[0]["sent"], self.sim.prearm_at)
+        self.assertEqual([c["command"] for c in link.commands], [176, 400, 22, 176])
+
+    def test_prearm_never_passes_fails_without_commands(self):
+        result, conn, link = self.fly(prearm_s=1000.0)
+        self.assertFalse(result["success"])
+        self.assertIn("PREARM", result["error"])
+        self.assertEqual(link.commands, [])
 
     def test_heartbeat_lost_mid_flight_lands_once(self):
         result, conn, link = self.fly(fault="heartbeat_lost")

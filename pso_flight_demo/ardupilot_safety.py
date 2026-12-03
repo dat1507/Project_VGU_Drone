@@ -68,6 +68,10 @@ def readiness(s):
         codes.append("EKF_FLAGS")
     if s.get("gps_fix") is None or s["gps_fix"] < GPS_FIX_3D:
         codes.append("GPS_FIX")
+    if s.get("prearm_ok") is not True:
+        # ArduPilot's own pre-arm result (SYS_STATUS PREARM_CHECK health bit), e.g. the 10 s
+        # IMU-consistency requirement measured on 2026-12-03 ("Arm: Accels inconsistent").
+        codes.append("PREARM")
     if _stale(s.get("position_age"), POSITION_STALE_S):
         codes.append("POSITION_STALE")
     if _stale(s.get("truth_age"), TRUTH_STALE_S):

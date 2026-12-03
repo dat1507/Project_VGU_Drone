@@ -108,6 +108,7 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
                 checks = dict(heartbeat_age=None if hb is None else now - hb.received,
                               system_status=None if hb is None else hb.system_status,
                               armed=None if hb is None else hb.armed, ekf_flags=link.ekf_flags(), gps_fix=link.gps_fix(),
+                              prearm_ok=link.prearm_ok(),
                               position_age=None if position is None else now - position[3],
                               truth_age=None if not t else now - t['wall'])
                 codes = readiness(checks)

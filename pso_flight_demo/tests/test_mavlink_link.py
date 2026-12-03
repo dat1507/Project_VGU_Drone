@@ -109,6 +109,20 @@ class MavlinkLinkTests(unittest.TestCase):
         self.assertEqual([r["message_id"] for r in self.link.stream_requests], [32, 193, 24, 1])
         self.assertFalse(self.conn.sent_named("param_set_send"))
 
+    def test_prearm_ok_from_sys_status_health_bit(self):
+        self.assertIsNone(self.link.prearm_ok())
+        bit = 0x10000000
+        self.conn.push(FakeMsg("SYS_STATUS", onboard_control_sensors_present=bit, onboard_control_sensors_enabled=bit,
+                               onboard_control_sensors_health=0))
+        self.link.pump()
+        self.assertFalse(self.link.prearm_ok())
+        self.conn.push(FakeMsg("SYS_STATUS", onboard_control_sensors_present=bit, onboard_control_sensors_enabled=bit,
+                               onboard_control_sensors_health=bit | 1))
+        self.link.pump()
+        self.assertTrue(self.link.prearm_ok())
+        self.clock.t += 2.0
+        self.assertIsNone(self.link.prearm_ok())  # stale SYS_STATUS is not evidence
+
     def test_heartbeat_if_due(self):
         self.link.heartbeat_if_due()
         self.link.heartbeat_if_due()
