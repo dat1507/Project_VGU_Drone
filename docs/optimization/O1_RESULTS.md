@@ -40,7 +40,7 @@ Nêu thẳng theo số liệu:
 - (a) Tỉ lệ khả thi: **không phân biệt được** — cả hai thuật toán 100% ở cả 3 world (seed 0–49 cũng 100%).
 - (b) Độ dài: **Enhanced ngắn hơn Standard** ở cả 3 world trên seed 20–49. Ở warehouse và obstacle chênh lệch rõ
   (CI không chồng nhau; Enhanced ngắn hơn trên cả 30/30 cặp, W=0). Ở random8 chênh lệch trung vị rất nhỏ (9.125 vs 9.120 m, ≈0,005 m)
-  dù p nhỏ; CI chồng nhau ở đầu trên. Trên seed 0–19 (tinh chỉnh) random8 không có ý nghĩa (p=0.26).
+  dù p nhỏ; hai CI sát nhau (9.122 vs 9.123 m) và CI của Enhanced rộng [9.013, 9.122]. Trên seed 0–19 (tinh chỉnh) random8 không có ý nghĩa (p=0.26).
 
 ### Thăm dò: `min_slack_m` thực của hai bản cũ (cơ sở chọn `d_safe`)
 `min_slack_m` = khoảng cách nhỏ nhất (lấy mẫu 32/đoạn) tới AABB thật − 0,85 m. Seed 20–49, trung vị [CI 95%], và min/max:
