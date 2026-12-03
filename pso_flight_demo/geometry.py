@@ -184,3 +184,43 @@ def load_world(path):
     high = (walls["wall_east"].lower[0], walls["wall_north"].lower[1])
     return World(world.get("name"), str(path), hashlib.sha256(raw).hexdigest(), tuple(boxes),
                  floors[0], low, high, spawn[0])
+
+
+def points_box_distance(points, boxes):
+    """Euclidean distance from each point to the nearest TRUE (un-inflated) AABB.
+
+    ``points`` has shape ``(..., 3)``; the result has shape ``(...)``. Points
+    inside a box have distance 0. With no boxes every distance is ``inf``.
+    """
+    p = np.asarray(points, dtype=float)
+    if p.shape[-1:] != (3,):
+        raise ValueError("Expected (..., 3) points")
+    boxes = tuple(boxes)
+    if not boxes:
+        return np.full(p.shape[:-1], np.inf)
+    low = np.array([b.lower for b in boxes], float)
+    high = np.array([b.upper for b in boxes], float)
+    q = p[..., None, :]
+    gap = np.maximum(np.maximum(low - q, q - high), 0.0)
+    return np.linalg.norm(gap, axis=-1).min(axis=-1)
+
+
+def path_clearance(env, paths, samples_per_segment=32):
+    """Per-path minimum sampled distance to true boxes minus ``radius + margin``.
+
+    Negative means the sampled path enters the inflated envelope. Flight bounds
+    are not considered. Each segment is sampled with ``np.linspace`` including
+    both endpoints. Returns shape ``(batch,)``.
+    """
+    p = np.asarray(paths, dtype=float)
+    if p.ndim == 2:
+        p = p[None]
+    if p.ndim != 3 or p.shape[-1] != 3 or p.shape[1] < 2:
+        raise ValueError("Expected (batch, >=2, 3) paths")
+    if samples_per_segment < 2:
+        raise ValueError("Need at least two samples per segment")
+    t = np.linspace(0.0, 1.0, samples_per_segment)[None, None, :, None]
+    start, end = p[:, :-1, None, :], p[:, 1:, None, :]
+    samples = start + t * (end - start)
+    distance = points_box_distance(samples, env.boxes)
+    return distance.reshape(len(p), -1).min(axis=1) - (env.radius + env.margin)
