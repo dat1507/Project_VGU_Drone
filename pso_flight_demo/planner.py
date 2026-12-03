@@ -1,13 +1,18 @@
 """Configurable independent PSO runner; update ordering matches pso_core.py.
 
-    Geometry inflation is supplied externally. Fitness remains path length plus
-    one binary collision penalty; no clearance or smoothing term is introduced.
+    Geometry inflation is supplied externally. For ``baseline`` and ``enhanced``
+    fitness remains path length plus one binary collision penalty; no clearance
+    or smoothing term is introduced and those branches never evaluate clearance.
+
+    ``enhanced_clearance`` is an EXTENSION, not part of the thesis reproduction:
+    the enhanced inertia schedule with an added linear penalty
+    ``clearance_weight * max(0, d_safe - path_clearance)``.
 """
 
 from dataclasses import dataclass
 import numpy as np
 
-from .geometry import vector
+from .geometry import path_clearance, vector
 
 
 @dataclass(frozen=True)
@@ -19,6 +24,8 @@ class PlannerConfig:
     penalty: float = 10_000.0
     c1: float = 2.0
     c2: float = 2.0
+    d_safe: float = 0.0
+    clearance_weight: float = 0.0
 
     def __post_init__(self):
         if any(not isinstance(n, int) or isinstance(n, bool) or n < 1
@@ -28,14 +35,16 @@ class PlannerConfig:
             raise ValueError("Non-finite planner configuration")
         if self.jitter < 0 or min(self.penalty, self.c1, self.c2) <= 0:
             raise ValueError("Invalid planner configuration")
+        if not np.isfinite([self.d_safe, self.clearance_weight]).all() or min(self.d_safe, self.clearance_weight) < 0:
+            raise ValueError("d_safe and clearance_weight must be finite and non-negative")
 
 
 def inertia(algorithm, iteration, total):
     if algorithm == "baseline":
         return 0.7
-    if algorithm == "enhanced":
+    if algorithm in ("enhanced", "enhanced_clearance"):
         return 0.9 - (0.9 - 0.4) * iteration / total
-    raise ValueError("Expected baseline or enhanced")
+    raise ValueError("Expected baseline, enhanced or enhanced_clearance")
 
 
 def complete(mids, start, goal):
@@ -63,6 +72,9 @@ class Plan:
 def run(environment, start, goal, lower, upper, algorithm="baseline", seed=0, config=None):
     config = config or PlannerConfig()
     inertia(algorithm, 0, config.iterations)
+    clearance = algorithm == "enhanced_clearance"
+    if clearance and (config.d_safe <= 0 or config.clearance_weight <= 0):
+        raise ValueError("enhanced_clearance requires d_safe > 0 and clearance_weight > 0")
     start, goal, lower, upper = map(vector, (start, goal, lower, upper))
     if np.any(lower >= upper) or np.any(start < lower) or np.any(start > upper) or np.any(goal < lower) or np.any(goal > upper):
         raise ValueError("Invalid bounds/endpoints")
@@ -78,7 +90,11 @@ def run(environment, start, goal, lower, upper, algorithm="baseline", seed=0, co
         paths = complete(mids, start, goal)
         distance = np.linalg.norm(np.diff(paths, axis=1), axis=-1).sum(axis=1)
         collided = environment.collision_mask(paths)
-        return distance + config.penalty * collided.astype(float), distance, collided
+        fitness = distance + config.penalty * collided.astype(float)
+        if clearance:
+            shortfall = np.maximum(0.0, config.d_safe - path_clearance(environment, paths))
+            fitness = fitness + config.clearance_weight * shortfall
+        return fitness, distance, collided
 
     pbest = positions.copy()
     best_values, _, _ = evaluate(positions)

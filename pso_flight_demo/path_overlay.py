@@ -13,7 +13,7 @@ import numpy as np
 
 from .gazebo_runner import marker_sdf
 
-COLORS = {'standard': '0.02 0.85 1 1', 'enhanced': '1 0.08 0.8 1',
+COLORS = {'standard': '0.02 0.85 1 1', 'enhanced': '1 0.08 0.8 1', 'enhanced_clearance': '1 0.55 0.0 1',
           'start': '0.1 1 0.1 1', 'goal': '1 0.9 0.02 1', 'actual': '1 1 1 1'}
 
 

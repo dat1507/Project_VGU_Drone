@@ -57,6 +57,17 @@ def select_path(raw,smooth,raw_safe,smooth_safe,choice,allow_collisions=False):
     return chosen, smooth if chosen=='smoothed' else raw
 
 
+PLANNER_NAMES={'standard':'baseline','enhanced':'enhanced','enhanced_clearance':'enhanced_clearance'}
+EXTENSION_NOTE='enhanced_clearance: extension, not part of the thesis reproduction'
+
+
+def algorithm_names(choice):
+    """'both' stays the two reproduced algorithms; 'all' adds enhanced_clearance."""
+    if choice=='both':return ['standard','enhanced']
+    if choice=='all':return ['standard','enhanced','enhanced_clearance']
+    return [choice]
+
+
 def plan(args,out):
     world=load_sdf(args.world,args.resource_path)
     start,goal=vector(args.start),vector(args.goal)
@@ -73,19 +84,24 @@ def plan(args,out):
             args.px4_scenario_error=str(exc)
             print(f'PX4 scenario unavailable: {exc}; explicit auto fallback permits safe replay',flush=True)
     config=PlannerConfig(swarm=args.swarm,iterations=args.iterations,n_waypoints=args.waypoints,jitter=args.jitter)
+    clearance_config=None
+    if 'enhanced_clearance' in algorithm_names(args.algorithms):
+        clearance_config=PlannerConfig(swarm=args.swarm,iterations=args.iterations,n_waypoints=args.waypoints,
+                                       jitter=args.jitter,d_safe=args.d_safe,clearance_weight=args.clearance_weight)
     write_json(out/'world.json',dict(name=world.name,source=world.source,sha256=world.sha256,
         obstacles=[asdict(b) for b in world.boxes],floor_z=world.floor_z,diagnostics=world.diagnostics,
         resource_sha256=world.resources,vehicle_names=world.vehicle_names))
     # Freeze source without changing it. Includes retain original resource paths in metadata.
     shutil.copyfile(world.source,out/'source.sdf')
     routes=[]
-    for algorithm in (['standard','enhanced'] if args.algorithms=='both' else [args.algorithms]):
+    for algorithm in algorithm_names(args.algorithms):
+        used=clearance_config if algorithm=='enhanced_clearance' else config
         began=time.perf_counter()
-        result=run(env,start,goal,env.lower,env.upper,'baseline' if algorithm=='standard' else 'enhanced',args.seed,config)
+        result=run(env,start,goal,env.lower,env.upper,PLANNER_NAMES[algorithm],args.seed,used)
         elapsed=time.perf_counter()-began
         smooth=spline_polyline(result.path)
         raw_cert,smooth_cert=certificate(result.path,env),certificate(smooth,env)
-        route=dict(algorithm=algorithm,parameters=asdict(config),seed=args.seed,
+        route=dict(algorithm=algorithm,parameters=asdict(used),seed=args.seed,
             coordinate_system='GAZEBO_WORLD_ENU',units='m',start=start.tolist(),goal=goal.tolist(),
             raw_waypoints=result.path.tolist(),smoothed_waypoints=smooth.tolist(),
             raw=raw_cert,smoothed=smooth_cert,endpoint_validation=endpoints,
@@ -93,6 +109,7 @@ def plan(args,out):
             convergence_history=result.best_history.tolist(),bounds=[env.lower.tolist(),env.upper.tolist()],
             radius_m=args.radius,margin_m=args.margin,sdf_sha256=world.sha256,
             selected_path=None,feasible=False,execution=dict(mode=None,success=False,status='NOT_EXECUTED'))
+        if algorithm=='enhanced_clearance':route['note']=EXTENSION_NOTE
         try:
             choice,path=select_path(result.path,smooth,not raw_cert['safety_inflated_collision'],
                                   not smooth_cert['safety_inflated_collision'],args.path,args.allow_collisions)
@@ -179,7 +196,10 @@ def parser():
         cmd.add_argument('--world',type=Path,required=True)
         cmd.add_argument('--start',nargs=3,type=float,required=True)
         cmd.add_argument('--goal',nargs=3,type=float,required=True)
-        cmd.add_argument('--algorithms',choices=['standard','enhanced','both'],default='both')
+        cmd.add_argument('--algorithms',choices=['standard','enhanced','both','enhanced_clearance','all'],default='both',
+                         help="both = standard + enhanced (thesis reproduction); all adds enhanced_clearance (extension)")
+        cmd.add_argument('--d-safe',type=float,help='enhanced_clearance only: desired clearance beyond radius+margin, m (>0)')
+        cmd.add_argument('--clearance-weight',type=float,help='enhanced_clearance only: penalty weight per metre of clearance shortfall (>0)')
         cmd.add_argument('--path',choices=['raw','smoothed','auto'],default='auto')
         cmd.add_argument('--seed',type=int,default=42)
         cmd.add_argument('--swarm',type=int,default=100)
@@ -192,7 +212,7 @@ def parser():
         cmd.add_argument('--resource-path',action='append',default=[],type=Path)
         cmd.add_argument('--allow-collisions',action='store_true',help='Permit unsafe output; executable only as replay')
         cmd.add_argument('--output',type=Path,help='New output directory; existing directories refused')
-        cmd.add_argument('--show-paths',choices=['both','selected','standard','enhanced','none'],default='both',help='Reference overlays; default both planned algorithms')
+        cmd.add_argument('--show-paths',choices=['both','selected','standard','enhanced','enhanced_clearance','none'],default='both',help='Reference overlays; default both planned algorithms')
         cmd.add_argument('--show-waypoints',action=argparse.BooleanOptionalAction,default=True)
         cmd.add_argument('--show-actual-track',action=argparse.BooleanOptionalAction,default=False,help='White measured track; PX4 uses anchored estimator odometry')
         cmd.add_argument('--show-path-labels',action=argparse.BooleanOptionalAction,default=True)
@@ -247,6 +267,11 @@ def main(argv=None):
             if 'algorithm' in r:
                 print(json.dumps({k:r[k] for k in ('algorithm','seed','planning_time_s','fitness','raw','smoothed','selected_path','feasible','execution')},indent=2))
         return 0
+    if 'enhanced_clearance' in algorithm_names(args.algorithms):
+        for flag in ('d_safe','clearance_weight'):
+            value=getattr(args,flag)
+            if value is None:cli.error(f'--algorithms {args.algorithms} requires --{flag.replace("_","-")}')
+            if not math.isfinite(value) or value<=0:cli.error(f'--{flag.replace("_","-")} requires a finite positive value')
     if args.markers:args.show_paths='both';args.show_waypoints=True
     for key in ('preview_seconds','final_hold','hold'):
         value=getattr(args,key,0.)

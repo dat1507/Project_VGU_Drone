@@ -27,7 +27,7 @@ def load_manifest(path=MANIFEST):
     return data
 
 
-def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True):
+def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True,d_safe=None,clearance_weight=None):
     budget=scenario.get('planning_budget',data['planning_budget']);safety=world['safety']
     command=[sys.executable,'-m','pso_flight_demo','plan' if mode=='plan' else 'demo',
         '--world',str(ROOT/world['sdf']),'--start',*map(str,scenario['start']),'--goal',*map(str,scenario['goal']),
@@ -36,6 +36,8 @@ def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True):
         '--iterations',str(budget['iterations']),'--waypoints',str(budget['internal_waypoints']),
         '--radius',str(safety['radius_m']),'--margin',str(safety['margin_m']),'--output',str(output)]
     if scenario.get('bounds'):command+=['--bounds',*map(str,scenario['bounds'])]
+    if d_safe is not None:command+=['--d-safe',str(d_safe)]
+    if clearance_weight is not None:command+=['--clearance-weight',str(clearance_weight)]
     if scenario.get('show_direct_reference'):command+=['--show-direct-reference']
     if scenario.get('camera_pose'):command+=['--camera-pose',*map(str,scenario['camera_pose'])]
     if mode!='plan':
@@ -101,12 +103,17 @@ def main():
     parser.add_argument('--world',choices=['all','warehouse','obstacle','random8'],default='all')
     parser.add_argument('--scenario',choices=['all','baseline','challenging','stress','multi_obstacle','cylinders_avoidance'],default='all')
     parser.add_argument('--mode',choices=['replay','px4','ardupilot'],default='replay')
-    parser.add_argument('--algorithms',choices=['standard','enhanced','both'],default='both')
-    parser.add_argument('--seeds',nargs='+',type=int,default=[42])
+    parser.add_argument('--algorithms',choices=['standard','enhanced','both','enhanced_clearance','all'],default='both',
+                        help='both = standard + enhanced; all adds enhanced_clearance (extension, not thesis reproduction)')
+    parser.add_argument('--d-safe',type=float);parser.add_argument('--clearance-weight',type=float)
+    parser.add_argument('--seeds',nargs='+',type=int,default=None,help='plan: default 42; demo: default the scenario seed')
     parser.add_argument('--random8-extra-seeds',nargs='*',type=int,default=[])
     parser.add_argument('--output-root',type=Path)
     parser.add_argument('--label',default='');parser.add_argument('--headless',action='store_true')
     args=parser.parse_args();data=load_manifest(args.manifest)
+    if args.algorithms in ('enhanced_clearance','all'):
+        missing=[f for f in ('d_safe','clearance_weight') if getattr(args,f) is None]
+        if missing:parser.error(f'--algorithms {args.algorithms} requires '+' and '.join('--'+m.replace('_','-') for m in missing))
     worlds=[w for w in data['worlds'] if args.world in ('all',w['id'])]
     if args.action=='inspect':
         reports={w['id']:inspect_world(ROOT/w['sdf']) for w in worlds}
@@ -134,14 +141,17 @@ def main():
             if args.action=='check':
                 records.append(dict(world=world['id'],scenario=name,evidence=str(check_file),**json.loads(check_file.read_text())))
                 index.write_text(json.dumps(records,indent=2)+'\n');continue
-            seeds=args.seeds if args.action=='plan' else [scenario['seed']]
+            if args.action=='plan':seeds=args.seeds if args.seeds is not None else [42]
+            elif args.action=='demo' and args.seeds is not None:seeds=args.seeds
+            else:seeds=[scenario['seed']]
             if args.action=='plan' and world['id']=='random8':seeds=list(dict.fromkeys([*seeds,*args.random8_extra_seeds]))
             algorithms=['standard','enhanced','both'] if args.action=='suite' else [args.algorithms]
             for seed in seeds:
                 for algorithm in algorithms:
                     tag=f'{prefix}_{world["id"]}_{name}_{algorithm}_seed{seed}'
                     mode='plan' if args.action=='plan' else args.mode
-                    record=execute(lambda out:argv(data,world,scenario,algorithm,mode,out,seed,not args.headless),root,tag,
+                    record=execute(lambda out:argv(data,world,scenario,algorithm,mode,out,seed,not args.headless,
+                                                   args.d_safe,args.clearance_weight),root,tag,
                         dict(world=world['id'],scenario=name,algorithms=algorithm,seed=seed,mode=mode,connectivity=str(check_file)))
                     records.append(record);index.write_text(json.dumps(records,indent=2)+'\n')
     return 0 if all(r.get('status') not in ('FAIL','NO_ROUTE_ESTABLISHED','BLOCKED_COLLISION') for r in records) else 2
