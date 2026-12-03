@@ -36,3 +36,31 @@ nên coi là hòa và chọn λ nhỏ hơn theo quy tắc.
 
 Ghi chú theo số (không đổi quy tắc): ở obstacle mọi đường đã có slack > 0,45 m nên phạt bằng 0 và `enhanced_clearance` cho
 đường giống hệt Enhanced. Trung bình-theo-world bị world obstacle (slack ≈ 2,68 m) chi phối về độ lớn, nhưng thứ hạng chỉ đến từ warehouse và random8.
+
+## Đánh giá cấu hình đóng băng (seed 20–49, chạy một lần) — Step 3
+Lệnh: `python3 scripts/multi_seed_study.py --worlds all --algorithms standard enhanced enhanced_clearance --seeds 20-49 --d-safe 0.45 --lam 10 --output-root runs --label O2_eval`
+→ `runs/stats_20261203T162822Z_O2_eval/` (270 dòng; git `b6e165c`; seed manifest 42/43 nằm trong tập). Standard/Enhanced ở đây giống O1.
+Trung vị [CI 95% bootstrap]; Wilcoxon theo cặp hai phía, `enhanced_clearance` so với Enhanced, n = 30 seed (cả hai cùng khả thi).
+
+| world | khả thi Enh / Clr | độ dài Enhanced (m) | độ dài Clr (m) | tỉ số | Wilcoxon độ dài | slack Enhanced (m) | slack Clr (m) | Wilcoxon slack |
+|---|---|---|---|---|---|---|---|---|
+| warehouse | 30/30 / 30/30 | 14.585 [14.543, 14.620] | 14.545 [14.523, 14.571] | 0.997 | p=0.080 | 0.523 [0.450, 0.606] | 0.593 [0.537, 0.642] | p=0.026 |
+| obstacle | 30/30 / 30/30 | 8.259 [8.199, 8.321] | 8.259 [8.199, 8.321] | 1.000 | mọi hiệu = 0 | 2.666 [2.642, 2.736] | 2.666 [2.642, 2.736] | mọi hiệu = 0 |
+| random8 | 30/30 / 30/30 | 9.120 [9.013, 9.122] | 9.332 [9.326, 9.340] | 1.023 | p=1.9e-09 | 0.081 [0.081, 0.082] | 0.450 [0.450, 0.450] | p=1.9e-09 |
+
+Slack nhỏ nhất trên 30 seed: warehouse Enhanced 0.301 → Clr 0.459 m; random8 0.061 → 0.449 m (4/30 seed random8 dưới 0,45 m một chút, ≈ 0,449);
+obstacle không đổi (2.375 m).
+
+Đối chiếu tiêu chí chấp nhận đề xuất ở spec §5 (ngưỡng để chủ dự án quyết định):
+- Tỉ lệ khả thi không thấp hơn Enhanced: **đạt** ở cả 3 world (100%).
+- Trung vị `min_slack_m` cao hơn có ý nghĩa: **đạt** ở random8 (0.081 → 0.450, p=1.9e-09) và warehouse (0.523 → 0.593, p=0.026);
+  **không đạt ở obstacle**: đường giống hệt Enhanced trên 30/30 seed vì mọi đường Enhanced đã dư > 0,45 m (phạt luôn bằng 0).
+- Độ dài tăng ≤ 10%: **đạt** (warehouse −0,3%, obstacle 0%, random8 +2,3%).
+
+Thăm dò: thời gian lập kế hoạch tăng mạnh (trung vị warehouse 0,55 → 7,4 s; obstacle 0,105 → 1,35 s; random8 0,090 → 0,94 s)
+do tính `path_clearance` cho cả bầy mỗi vòng. `turn_count` random8 tăng 1 → 3; warehouse 12 → 12,5.
+
+Seed manifest (báo riêng): warehouse 42: Enhanced 14.490 m / slack 0.462 → Clr 14.714 m / 0.505 (dài hơn 1,5%);
+obstacle 42: giống hệt (8.146 m / 2.646); random8 43: 9.018 m / 0.082 → 9.344 m / 0.450.
+
+Nhắc lại: đây là số liệu lập kế hoạch, chưa bay. `d_safe` phải được kiểm tra lại sau O3b (Task 9 Step 3).
