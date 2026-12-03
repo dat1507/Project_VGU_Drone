@@ -82,5 +82,11 @@ Evidence: `runs/ardupilot_warehouse_20261203_162154/`.
 |---|---|---|---|---|---|---|---|---|
 | warehouse | standard | PASS (LANDED_AFTER_ROUTE) | 17/17 | 0.164 | 0.072 / 0.188 | 0.036 | 3.005 | `runs/ardupilot_warehouse_20261203_162601` |
 | warehouse | enhanced | PASS (LANDED_AFTER_ROUTE) | 17/17 | 0.161 | 0.033 / 0.103 | 0.055 | 3.005 | `runs/ardupilot_warehouse_20261203_162601` |
+| obstacle | standard | PASS (LANDED_AFTER_ROUTE) | 17/17 | 0.175 | 0.055 / 0.126 | 0.031 | 2.305 | `runs/ardupilot_obstacle_20261203_163003` |
+| obstacle | enhanced | PASS (LANDED_AFTER_ROUTE) | 17/17 | 0.180 | 0.047 / 0.123 | 0.021 | 2.305 | `runs/ardupilot_obstacle_20261203_163003` |
+| random8 | standard | PASS (LANDED_AFTER_ROUTE) | 5/5 | 0.158 | 0.113 / 0.271 | 0.036 | 5.042 | `runs/ardupilot_random8_20261203_163248` |
+| random8 | enhanced | PASS (LANDED_AFTER_ROUTE) | 5/5 | 0.150 | 0.060 / 0.131 | 0.082 | 5.000 | `runs/ardupilot_random8_20261203_163248` |
 
 Warehouse timing (worker wall clock): readiness incl. PREARM ≈ 13.1 s; takeoff ≈ 6 s; route ≈ 25 s; landing+disarm ≈ 15–16 s. Commands each run: DO_SET_MODE 4, ARM, NAV_TAKEOFF, DO_SET_MODE 9 (once each). Last telemetry row landed=True, armed=False.
+
+All six runs: `--scenario baseline --mode ardupilot --algorithms both --headless`, one try each after the PREARM gate; same four commands sent once each; readiness incl. PREARM ≈ 13.1–13.2 s. The 0.30 m world-arrival gate and 0.18 m estimator gate were not changed. Headless runs produce no GUI screenshots, so `audit_visual_comparison.py` / `audit_random8_evidence.py` (which require planned-comparison screenshots) were not run on them.
