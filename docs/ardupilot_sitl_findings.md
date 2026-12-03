@@ -74,3 +74,13 @@ Evidence: `runs/ardupilot_warehouse_20261203_162154/`.
 - ArduPilot source (`~/ardupilot` @ da4c6314): `AP_Arming.cpp:114` `AP_ARMING_IMU_CONSISTENCY_CHECK_TIME_MS 10000` — accelerometers must have been consistent for 10 s; ARM came seconds after boot. `GCS.cpp:650-658` + `AP_Arming_Copter.cpp:8-12`: SYS_STATUS `MAV_SYS_STATUS_PREARM_CHECK` health bit = `AP_Notify::flags.pre_arm_check`, i.e. set only when ArduPilot's own pre-arm checks pass (or armed). Smoke run 2 measured that bit healthy before arming.
 - Not yet changed: awaiting owner decision on adding a PREARM readiness gate.
 - **Owner decision (2026-12-03): PREARM readiness gate added.** `readiness()` now also requires `prearm_ok` (code `PREARM`, after `GPS_FIX`): SYS_STATUS fresher than 1.5 s with PREARM_CHECK present+enabled+healthy (`MavlinkLink.prearm_ok()`). Stricter gate only; the 45 s readiness deadline and all other thresholds are unchanged; no ArduPilot parameter changed. Tests RED→GREEN: `test_readiness`, `test_readiness_order_and_missing_values`, `test_prearm_ok_from_sys_status_health_bit`, `test_waits_for_ardupilot_prearm_before_guided`, `test_prearm_never_passes_fails_without_commands`; suite 512 OK (1 skipped).
+
+## Task 8 — SITL baseline results (ArduPilot SITL + Gazebo Harmonic; NOT real-flight evidence)
+`max_target_error_m` includes on-ground samples before takeoff (distance from the parked vehicle to route[0]), as in px4_worker; route-tracking quality is the cross-track columns.
+
+| World | Algorithm | Result | Waypoints arrived | Max arrival world error (m) | Cross-track RMS / max (m) | Goal hover error (m) | max_target_error_m | Evidence |
+|---|---|---|---|---|---|---|---|---|
+| warehouse | standard | PASS (LANDED_AFTER_ROUTE) | 17/17 | 0.164 | 0.072 / 0.188 | 0.036 | 3.005 | `runs/ardupilot_warehouse_20261203_162601` |
+| warehouse | enhanced | PASS (LANDED_AFTER_ROUTE) | 17/17 | 0.161 | 0.033 / 0.103 | 0.055 | 3.005 | `runs/ardupilot_warehouse_20261203_162601` |
+
+Warehouse timing (worker wall clock): readiness incl. PREARM ≈ 13.1 s; takeoff ≈ 6 s; route ≈ 25 s; landing+disarm ≈ 15–16 s. Commands each run: DO_SET_MODE 4, ARM, NAV_TAKEOFF, DO_SET_MODE 9 (once each). Last telemetry row landed=True, armed=False.
