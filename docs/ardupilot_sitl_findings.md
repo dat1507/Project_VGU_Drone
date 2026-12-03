@@ -66,3 +66,10 @@ Evidence: `runs/ardupilot_warehouse_20261203_161409/`.
 - Both algorithms: `45 s readiness deadline: ['EKF_FLAGS', 'GPS_FIX', 'POSITION_STALE']`; STATUSTEXT "GPS 1: detected u-blox", "EKF3 IMU0/IMU1 origin set", "EKF3 IMU0/IMU1 is using GPS". No flight command was sent; vehicle never armed.
 - The four SET_MESSAGE_INTERVAL requests were sent ~0.3 s after connecting, before the first heartbeat (first readiness log showed NOT_STANDBY = still booting); all were ACKed 0, yet no LOCAL_POSITION_NED / EKF_STATUS_REPORT / GPS_RAW_INT ever arrived. In smoke run 2 the same requests, sent long after boot, worked.
 - Hypothesis (**unverified**): requests made during boot are reset when ArduPilot finishes initialising. Fix: the worker now sends the four requests once, only after the first vehicle heartbeat with system_status STANDBY (3). Test `test_streams_requested_once_after_boot` RED (reproduced the 45 s readiness failure) → GREEN.
+
+## Task 8 — warehouse trial 2 (2026-12-03) — FAIL (arm rejected)
+Evidence: `runs/ardupilot_warehouse_20261203_162154/`.
+- Stream fix confirmed: readiness passed, DO_SET_MODE GUIDED confirmed (both algorithms).
+- ARM: `MAV_RESULT 4` with STATUSTEXT `Arm: Accels inconsistent`. Worker sent ARM once, no retry, no takeoff, vehicle never armed (commands: DO_SET_MODE 4, ARM).
+- ArduPilot source (`~/ardupilot` @ da4c6314): `AP_Arming.cpp:114` `AP_ARMING_IMU_CONSISTENCY_CHECK_TIME_MS 10000` — accelerometers must have been consistent for 10 s; ARM came seconds after boot. `GCS.cpp:650-658` + `AP_Arming_Copter.cpp:8-12`: SYS_STATUS `MAV_SYS_STATUS_PREARM_CHECK` health bit = `AP_Notify::flags.pre_arm_check`, i.e. set only when ArduPilot's own pre-arm checks pass (or armed). Smoke run 2 measured that bit healthy before arming.
+- Not yet changed: awaiting owner decision on adding a PREARM readiness gate.
