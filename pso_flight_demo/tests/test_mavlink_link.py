@@ -96,6 +96,8 @@ class MavlinkLinkTests(unittest.TestCase):
         self.link.pump()
         self.assertEqual(self.link.ack(400, since=100.5), 0)
         self.assertIsNone(self.link.ack(176, since=0))
+        self.assertEqual(self.link.acknowledgements,
+                         [dict(command=400, result=4, received=100.0), dict(command=400, result=0, received=101.0)])
 
     def test_heartbeat_if_due(self):
         self.link.heartbeat_if_due()

@@ -1,0 +1,207 @@
+"""ArduPilot worker against a FakeConnection plus a tiny kinematic vehicle.
+
+The fake vehicle is not ArduPilot: it only answers the commands the worker sends
+(GUIDED/LAND mode, arm, takeoff, position targets) so state-machine and fault
+paths can be exercised without SITL. Real behaviour is measured in plan Task 5.
+"""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import numpy as np
+
+from pso_flight_demo import ardupilot_worker as worker
+from pso_flight_demo.frames import enu_to_ned, ned_to_enu
+from pso_flight_demo.mavlink_link import MavlinkLink
+from pso_flight_demo.tests.mavlink_fakes import FakeConnection, FakeMsg, heartbeat
+
+GROUND_ENU = np.array([0.0, 0.0, 0.24])
+EKF_BIAS_NED = np.array([0.5, -0.3, 0.24])   # EKF NED = enu_to_ned(truth) + bias (EKF z = 0 on the ground)
+ROUTE = [[0.0, 0.0, 1.5], [2.0, 0.0, 1.5], [2.0, 2.0, 1.5]]
+
+
+class FakeVehicle:
+    def __init__(self, conn, *, mode_accept=True, arm_result=0, takeoff_ignored=False,
+                 fault=None, speed=1.0):
+        self.conn = conn
+        self.t = 1000.0
+        self.pos = GROUND_ENU.copy()
+        self.mode = 0
+        self.armed = False
+        self.target = None
+        self.mode_accept = mode_accept
+        self.arm_result = arm_result
+        self.takeoff_ignored = takeoff_ignored
+        self.fault = fault
+        self.speed = speed
+        self.seen = 0
+        self.position_targets = 0
+        self.heartbeat_at = None
+        self.slow_at = None
+        self.boot_ms = 1
+        self.fault_active = False
+        self.emit(force=True)
+
+    def clock(self):
+        return self.t
+
+    def truth(self):
+        return dict(wall=self.t, sim=self.t, point=self.pos.copy())
+
+    def ekf_ned(self):
+        ned = enu_to_ned(self.pos) + EKF_BIAS_NED
+        if self.fault == "anchor_drift" and self.fault_active:
+            ned = ned + np.array([1.0, 0.0, 0.0])
+        return ned
+
+    def handle_commands(self):
+        for kind, data in self.conn.sent[self.seen:]:
+            if kind == "command_long_send":
+                self.command(data)
+            elif kind == "set_position_target_local_ned_send":
+                self.position_targets += 1
+                if self.fault and self.position_targets == 5:
+                    self.fault_active = True
+                    if self.fault == "disarm":
+                        self.armed = False
+                if self.mode == 4 and self.armed:
+                    self.target = ned_to_enu(np.array([data["x"], data["y"], data["z"]]) - EKF_BIAS_NED)
+        self.seen = len(self.conn.sent)
+
+    def command(self, data):
+        number = data["command"]
+        if number == 176:
+            if self.mode_accept:
+                self.mode = int(data["param2"])
+            self.ack(176, 0)
+            if self.mode == 9:
+                self.target = np.array([self.pos[0], self.pos[1], GROUND_ENU[2]])
+        elif number == 400:
+            if self.arm_result == 0:
+                self.armed = True
+            else:
+                self.conn.push(FakeMsg("STATUSTEXT", severity=3, text="PreArm: GPS 1: Bad fix"))
+            self.ack(400, self.arm_result)
+        elif number == 22:
+            self.ack(22, 0)
+            if not self.takeoff_ignored:
+                self.target = np.array([self.pos[0], self.pos[1], GROUND_ENU[2] + data["param7"]])
+
+    def ack(self, command, result):
+        self.conn.push(FakeMsg("COMMAND_ACK", command=command, result=result))
+
+    def step(self, dt):
+        self.handle_commands()
+        self.t += dt
+        self.boot_ms += int(dt * 1000)
+        if self.armed and self.target is not None:
+            delta = self.target - self.pos
+            distance = np.linalg.norm(delta)
+            move = min(distance, self.speed * dt)
+            if distance > 0:
+                self.pos = self.pos + delta / distance * move
+        if self.mode == 9 and self.armed and abs(self.pos[2] - GROUND_ENU[2]) < 1e-6:
+            self.armed = False
+        self.emit()
+
+    def emit(self, force=False):
+        hb_lost = self.fault == "heartbeat_lost" and self.fault_active
+        if not hb_lost and (force or self.heartbeat_at is None or self.t - self.heartbeat_at >= 1.0):
+            self.conn.push(heartbeat(custom_mode=self.mode, armed=self.armed, system_status=4 if self.armed else 3))
+            self.heartbeat_at = self.t
+        if not hb_lost:
+            x, y, z = self.ekf_ned()
+            self.conn.push(FakeMsg("LOCAL_POSITION_NED", x=x, y=y, z=z, vx=0, vy=0, vz=0, time_boot_ms=self.boot_ms),
+                           FakeMsg("EKF_STATUS_REPORT", flags=831),
+                           FakeMsg("GPS_RAW_INT", fix_type=6))
+
+
+def config(output, obstacles=()):
+    return dict(algorithm="enhanced", route=ROUTE, world="test_world", model="pso_iris", link="tcp:127.0.0.1:5760",
+                timeout=120, output=str(output), floor_z=0.0, bounds=[[-5, -5, 0.5], [5, 5, 4]],
+                obstacles=list(obstacles), radius=0.3, margin=0.1)
+
+
+class ArduPilotWorkerTests(unittest.TestCase):
+    def fly(self, obstacles=(), **vehicle):
+        conn = FakeConnection()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name)
+        sim = FakeVehicle(conn, **vehicle)
+        link = MavlinkLink(conn, clock=sim.clock)
+        result = worker.execute(config(out, obstacles), link, sim.truth, clock=sim.clock, sleep=sim.step)
+        self.out = out
+        return result, conn, link
+
+    def command_list(self, link):
+        return [(c["command"], c["params"][1] if c["command"] == 176 else None) for c in link.commands]
+
+    def test_nominal_flight_succeeds(self):
+        result, conn, link = self.fly()
+        self.assertTrue(result["success"], result["error"])
+        self.assertEqual(result["mode"], "ardupilot")
+        self.assertEqual(result["firmware"], "ArduPilot SITL")
+        self.assertNotIn("px4_flight", result)
+        self.assertEqual(self.command_list(link), [(176, 4), (400, None), (22, None), (176, 9)])
+        self.assertEqual([a["index"] for a in result["waypoint_arrivals"]], [0, 1, 2])
+        self.assertAlmostEqual(link.commands[2]["params"][6], 1.26, places=6)
+        saved = json.loads((self.out / "execution.json").read_text())
+        self.assertTrue(saved["success"])
+        header = (self.out / "telemetry.csv").read_text().splitlines()[0].split(",")
+        self.assertIn("target_error_m", header)
+        self.assertTrue((self.out / "measured_track.jsonl").read_text())
+        self.assertIn("route_cross_track_rms_m", result)
+
+    def test_heartbeat_lost_mid_flight_lands_once(self):
+        result, conn, link = self.fly(fault="heartbeat_lost")
+        self.assertFalse(result["success"])
+        self.assertIn("STALE", result["error"])
+        self.assertEqual(self.command_list(link).count((176, 9)), 1)
+        land_index = next(i for i, (kind, data) in enumerate(conn.sent)
+                          if kind == "command_long_send" and data["command"] == 176 and data["param2"] == 9)
+        self.assertFalse([k for k, _ in conn.sent[land_index:] if k == "set_position_target_local_ned_send"])
+
+    def test_mode_not_confirmed(self):
+        result, conn, link = self.fly(mode_accept=False)
+        self.assertFalse(result["success"])
+        self.assertIn("ACK/mode timeout", result["error"])
+        self.assertNotIn(400, [c["command"] for c in link.commands])
+        self.assertEqual(self.command_list(link), [(176, 4)])
+
+    def test_arm_rejected_reports_statustext(self):
+        result, conn, link = self.fly(arm_result=4)
+        self.assertFalse(result["success"])
+        self.assertIn("PreArm: GPS", result["error"])
+        self.assertEqual([c["command"] for c in link.commands], [176, 400])
+
+    def test_anchor_drift_aborts(self):
+        result, conn, link = self.fly(fault="anchor_drift")
+        self.assertFalse(result["success"])
+        self.assertIn("ANCHOR_DRIFT", result["error"])
+        self.assertEqual(self.command_list(link).count((176, 9)), 1)
+
+    def test_envelope_intersection(self):
+        box = dict(name="box", lower=[1.8, 0.9, 0.0], upper=[2.2, 1.1, 3.0])
+        result, conn, link = self.fly(obstacles=[box])
+        self.assertFalse(result["success"])
+        self.assertIn("Measured vehicle envelope intersects obstacle AABB/bounds", result["error"])
+
+    def test_takeoff_ignored(self):
+        result, conn, link = self.fly(takeoff_ignored=True)
+        self.assertFalse(result["success"])
+        self.assertIn("TAKEOFF_NOT_AIRBORNE", result["error"])
+        takeoff_at = link.commands[2]["sent"]
+        self.assertLessEqual(result["failed_at"] - takeoff_at, 8.1)
+        self.assertEqual(self.command_list(link), [(176, 4), (400, None), (22, None), (176, 9)])
+
+    def test_disarm_in_flight(self):
+        result, conn, link = self.fly(fault="disarm")
+        self.assertFalse(result["success"])
+        self.assertIn("Disarmed before route completion", result["error"])
+        self.assertNotIn((176, 9), self.command_list(link))
+
+
+if __name__ == "__main__":
+    unittest.main()

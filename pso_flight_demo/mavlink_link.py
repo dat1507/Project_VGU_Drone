@@ -57,6 +57,7 @@ class MavlinkLink:
         self._statustexts = deque(maxlen=50)
         self._last_gcs_heartbeat = None
         self.commands = []
+        self.acknowledgements = []
 
     @classmethod
     def open(cls, link, baud=None, confirm_hardware="", **kwargs):
@@ -94,6 +95,7 @@ class MavlinkLink:
                                         int(msg.system_status), now)
         elif kind == "COMMAND_ACK":
             self._acks.setdefault(int(msg.command), []).append((now, int(msg.result)))
+            self.acknowledgements.append(dict(command=int(msg.command), result=int(msg.result), received=now))
         elif kind == "STATUSTEXT":
             self._statustexts.append(str(msg.text))
         self.latest[kind] = (now, msg)
