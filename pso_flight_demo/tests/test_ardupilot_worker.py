@@ -23,8 +23,13 @@ ROUTE = [[0.0, 0.0, 1.5], [2.0, 0.0, 1.5], [2.0, 2.0, 1.5]]
 
 class FakeVehicle:
     def __init__(self, conn, *, mode_accept=True, arm_result=0, takeoff_ignored=False,
-                 fault=None, speed=1.0, ekf_bias=EKF_BIAS_NED):
+                 fault=None, speed=1.0, ekf_bias=EKF_BIAS_NED, boot_s=0.0):
         self.conn = conn
+        # boot_s > 0: like measured SITL, nothing but HEARTBEAT streams until a
+        # SET_MESSAGE_INTERVAL arrives after boot (system_status STANDBY).
+        self.boot_until = 1000.0 + boot_s
+        self.streaming = boot_s == 0.0
+        self.stream_requests_during_boot = 0
         self.ekf_bias = np.asarray(ekf_bias, float)
         self.t = 1000.0
         self.pos = GROUND_ENU.copy()
@@ -70,9 +75,18 @@ class FakeVehicle:
                     self.target = ned_to_enu(np.array([data["x"], data["y"], data["z"]]) - self.ekf_bias)
         self.seen = len(self.conn.sent)
 
+    def booted(self):
+        return self.t >= self.boot_until
+
     def command(self, data):
         number = data["command"]
-        if number == 176:
+        if number == 511:
+            self.ack(511, 0)
+            if self.booted():
+                self.streaming = True
+            else:
+                self.stream_requests_during_boot += 1
+        elif number == 176:
             if self.mode_accept:
                 self.mode = int(data["param2"])
             self.ack(176, 0)
@@ -109,9 +123,10 @@ class FakeVehicle:
     def emit(self, force=False):
         hb_lost = self.fault == "heartbeat_lost" and self.fault_active
         if not hb_lost and (force or self.heartbeat_at is None or self.t - self.heartbeat_at >= 1.0):
-            self.conn.push(heartbeat(custom_mode=self.mode, armed=self.armed, system_status=4 if self.armed else 3))
+            status = 0 if not self.booted() else (4 if self.armed else 3)
+            self.conn.push(heartbeat(custom_mode=self.mode, armed=self.armed, system_status=status))
             self.heartbeat_at = self.t
-        if not hb_lost:
+        if not hb_lost and self.streaming:
             x, y, z = self.ekf_ned()
             self.conn.push(FakeMsg("LOCAL_POSITION_NED", x=x, y=y, z=z, vx=0, vy=0, vz=0, time_boot_ms=self.boot_ms),
                            FakeMsg("EKF_STATUS_REPORT", flags=831),
@@ -126,11 +141,12 @@ def config(output, obstacles=()):
 
 class ArduPilotWorkerTests(unittest.TestCase):
     def fly(self, obstacles=(), **vehicle):
+        self.sim = None
         conn = FakeConnection()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         out = Path(tmp.name)
-        sim = FakeVehicle(conn, **vehicle)
+        sim = self.sim = FakeVehicle(conn, **vehicle)
         link = MavlinkLink(conn, clock=sim.clock)
         result = worker.execute(config(out, obstacles), link, sim.truth, clock=sim.clock, sleep=sim.step)
         self.out = out
@@ -165,6 +181,14 @@ class ArduPilotWorkerTests(unittest.TestCase):
         result, conn, link = self.fly(ekf_bias=bias)
         self.assertTrue(result["success"], result["error"])
         self.assertAlmostEqual(link.commands[2]["params"][6], 1.26, places=6)
+
+    def test_streams_requested_once_after_boot(self):
+        # Measured 2026-12-03: requests sent before boot completed were ACKed 0 but no stream followed.
+        result, conn, link = self.fly(boot_s=3.0)
+        self.assertTrue(result["success"], result["error"])
+        self.assertEqual(self.sim.stream_requests_during_boot, 0)
+        self.assertEqual(len([m for m in conn.sent_named("command_long_send") if m["command"] == 511]), 4)
+        self.assertGreaterEqual(result["stream_requests"][0]["sent"], self.sim.boot_until)
 
     def test_heartbeat_lost_mid_flight_lands_once(self):
         result, conn, link = self.fly(fault="heartbeat_lost")

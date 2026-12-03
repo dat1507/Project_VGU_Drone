@@ -59,3 +59,10 @@ Evidence: `runs/ardupilot_smoke_20261203_090227/findings.json`; owner confirmed 
 
 ## Task 6 — pre-existing test order dependence (owner: record, do not fix)
 - `pso_flight_demo.tests.test_raw_pso_gazebo.SafetyTests.test_installed_transport_properties_and_isolated_cli_request_with_fake_node` fails with `TypeError: No message class registered for 'gz.msgs.Model'` when run alone or as `python3 -m unittest pso_flight_demo.tests.test_ardupilot_adapter pso_flight_demo.tests.test_raw_pso_gazebo pso_flight_demo.tests.test_session_launcher` (plan Task 6 Step 4). It fails identically at `be29312` (before Task 6). It passes under `python3 -m unittest discover -s pso_flight_demo/tests` (501 tests OK, 1 skipped, after Task 6), where another module imports `gz.msgs10.model_pb2` first.
+
+## Task 8 — warehouse trial 1 (2026-12-03) — FAIL (readiness)
+Evidence: `runs/ardupilot_warehouse_20261203_161409/`.
+- `doctor --ardupilot` → ready true. Gazebo + `pso_iris` spawn + IMU sensor preflight PASS; standalone `arducopter` listened on TCP 5760 (SERIAL0) and the worker connected (no MAVProxy needed); arducopter log ends with "Closed connection on SERIAL0" at worker exit.
+- Both algorithms: `45 s readiness deadline: ['EKF_FLAGS', 'GPS_FIX', 'POSITION_STALE']`; STATUSTEXT "GPS 1: detected u-blox", "EKF3 IMU0/IMU1 origin set", "EKF3 IMU0/IMU1 is using GPS". No flight command was sent; vehicle never armed.
+- The four SET_MESSAGE_INTERVAL requests were sent ~0.3 s after connecting, before the first heartbeat (first readiness log showed NOT_STANDBY = still booting); all were ACKed 0, yet no LOCAL_POSITION_NED / EKF_STATUS_REPORT / GPS_RAW_INT ever arrived. In smoke run 2 the same requests, sent long after boot, worked.
+- Hypothesis (**unverified**): requests made during boot are reset when ArduPilot finishes initialising. Fix: the worker now sends the four requests once, only after the first vehicle heartbeat with system_status STANDBY (3). Test `test_streams_requested_once_after_boot` RED (reproduced the 45 s readiness failure) → GREEN.

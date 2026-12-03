@@ -16,7 +16,7 @@ import time
 
 import numpy as np
 
-from .ardupilot_safety import AnchorMonitor, ekf_ok, readiness
+from .ardupilot_safety import MAV_STATE_STANDBY, AnchorMonitor, ekf_ok, readiness
 from .frames import enu_to_ned, ned_to_enu
 from .geometry import AABB, FlightEnvironment
 from .safety import Freshness, mode_confirmed
@@ -91,7 +91,6 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
         return t
 
     try:
-        link.request_streams()
         while clock() - started < config['timeout'] + READINESS_S:
             link.pump(); link.heartbeat_if_due(); now = clock()
             if state != last_state:
@@ -99,6 +98,10 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
                 last_state = state
             t = record_fresh(now)
             hb = link.heartbeat(); position = link.local_position()
+            if not link.stream_requests and hb is not None and hb.system_status == MAV_STATE_STANDBY:
+                # Once, after boot: requests sent while SITL was still booting were ACKed but
+                # never produced streams (measured 2026-12-03, docs/ardupilot_sitl_findings.md).
+                link.request_streams(); print('STREAMS requested (SET_MESSAGE_INTERVAL)', flush=True)
             if hb is not None:
                 armed = hb.armed
             if state == 'readiness':
