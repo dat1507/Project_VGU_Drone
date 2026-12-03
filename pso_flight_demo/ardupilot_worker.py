@@ -61,7 +61,7 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
     freshness = Freshness()
     started = clock(); state = 'readiness'; last_state = None; state_wall = started
     success = False; route_completed = False; takeoff_observed = False; armed = False
-    failure = None; failed_at = None; anchor = None; ground_z = None; index = 0; hold_since = None
+    failure = None; failed_at = None; anchor = None; ground_z = None; ground_ned_z = None; index = 0; hold_since = None
     flight_started = None; best = math.inf; progress_at = started; last_log = -math.inf
     sent_at = {}; land_sent = False; land_confirmed = False
     previous_point = None; recorded = {}
@@ -91,6 +91,7 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
         return t
 
     try:
+        link.request_streams()
         while clock() - started < config['timeout'] + READINESS_S:
             link.pump(); link.heartbeat_if_due(); now = clock()
             if state != last_state:
@@ -115,7 +116,7 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
                     sleep(LOOP_S); continue
                 ekf = np.array(position[:3])
                 anchor = AnchorMonitor(ekf - enu_to_ned(t['point']))
-                ground_z = float(t['point'][2])
+                ground_z = float(t['point'][2]); ground_ned_z = float(ekf[2])
                 (out / 'anchor.json').write_text(json.dumps(dict(
                     gazebo_enu=np.asarray(t['point']).tolist(), ardupilot_ned=ekf.tolist(),
                     offset=anchor.offset_ned.tolist(), gazebo_sim_time=t['sim'],
@@ -167,7 +168,9 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
                 if ack not in (None, MAV_RESULT_ACCEPTED, MAV_RESULT_IN_PROGRESS):
                     raise RuntimeError(f'Arm rejected (MAV_RESULT {ack}): {" | ".join(link.statustexts())}')
                 if ack == MAV_RESULT_ACCEPTED and armed:
-                    altitude = -float((anchor.offset_ned + enu_to_ned(route[0]))[2])
+                    # NAV_TAKEOFF altitude is above home (set at arming, on the ground); SITL measured
+                    # LOCAL_POSITION_NED.z = HOME z = -0.19 m on the ground, not 0 (docs/ardupilot_sitl_findings.md).
+                    altitude = ground_ned_z - float((anchor.offset_ned + enu_to_ned(route[0]))[2])
                     link.takeoff(altitude); sent_at[MAV_CMD_NAV_TAKEOFF] = now
                     print(f'COMMAND TAKEOFF {altitude:.3f} m', flush=True)
                     state = 'takeoff'; state_wall = now; flight_started = now; progress_at = now; best = math.inf
@@ -239,7 +242,8 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
                       status='LANDED_AFTER_ROUTE' if success else 'FAILED', error=failure, failed_at=failed_at,
                       measured_samples=len(records), commands=list(link.commands),
                       acknowledgements=list(link.acknowledgements), events=events, waypoint_arrivals=arrivals,
-                      takeoff_observed=takeoff_observed, statustexts=link.statustexts(20))
+                      takeoff_observed=takeoff_observed, statustexts=link.statustexts(20),
+                      stream_requests=list(link.stream_requests))
         if records:
             with (out / 'telemetry.csv').open('w') as f:
                 writer = csv.DictWriter(f, fieldnames=list(records[0])); writer.writeheader(); writer.writerows(records)

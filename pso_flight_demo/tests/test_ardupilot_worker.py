@@ -23,8 +23,9 @@ ROUTE = [[0.0, 0.0, 1.5], [2.0, 0.0, 1.5], [2.0, 2.0, 1.5]]
 
 class FakeVehicle:
     def __init__(self, conn, *, mode_accept=True, arm_result=0, takeoff_ignored=False,
-                 fault=None, speed=1.0):
+                 fault=None, speed=1.0, ekf_bias=EKF_BIAS_NED):
         self.conn = conn
+        self.ekf_bias = np.asarray(ekf_bias, float)
         self.t = 1000.0
         self.pos = GROUND_ENU.copy()
         self.mode = 0
@@ -50,7 +51,7 @@ class FakeVehicle:
         return dict(wall=self.t, sim=self.t, point=self.pos.copy())
 
     def ekf_ned(self):
-        ned = enu_to_ned(self.pos) + EKF_BIAS_NED
+        ned = enu_to_ned(self.pos) + self.ekf_bias
         if self.fault == "anchor_drift" and self.fault_active:
             ned = ned + np.array([1.0, 0.0, 0.0])
         return ned
@@ -66,7 +67,7 @@ class FakeVehicle:
                     if self.fault == "disarm":
                         self.armed = False
                 if self.mode == 4 and self.armed:
-                    self.target = ned_to_enu(np.array([data["x"], data["y"], data["z"]]) - EKF_BIAS_NED)
+                    self.target = ned_to_enu(np.array([data["x"], data["y"], data["z"]]) - self.ekf_bias)
         self.seen = len(self.conn.sent)
 
     def command(self, data):
@@ -153,6 +154,17 @@ class ArduPilotWorkerTests(unittest.TestCase):
         self.assertIn("target_error_m", header)
         self.assertTrue((self.out / "measured_track.jsonl").read_text())
         self.assertIn("route_cross_track_rms_m", result)
+        first = conn.sent_named("command_long_send")[:4]
+        self.assertEqual([m["command"] for m in first], [511] * 4)
+        self.assertEqual([r["message_id"] for r in result["stream_requests"]], [32, 193, 24, 1])
+
+    def test_takeoff_altitude_is_relative_to_ground_not_ekf_origin(self):
+        # Measured in SITL: on the ground LOCAL_POSITION_NED.z = -0.19 m (HOME z) and NAV_TAKEOFF
+        # altitude is above home. The commanded altitude must be route[0] height above the ground.
+        bias = EKF_BIAS_NED - np.array([0, 0, 0.19])
+        result, conn, link = self.fly(ekf_bias=bias)
+        self.assertTrue(result["success"], result["error"])
+        self.assertAlmostEqual(link.commands[2]["params"][6], 1.26, places=6)
 
     def test_heartbeat_lost_mid_flight_lands_once(self):
         result, conn, link = self.fly(fault="heartbeat_lost")

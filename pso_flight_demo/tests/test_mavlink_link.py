@@ -99,6 +99,16 @@ class MavlinkLinkTests(unittest.TestCase):
         self.assertEqual(self.link.acknowledgements,
                          [dict(command=400, result=4, received=100.0), dict(command=400, result=0, received=101.0)])
 
+    def test_request_streams_uses_message_interval(self):
+        self.link.request_streams()
+        sent = self.conn.sent_named("command_long_send")
+        self.assertEqual([m["command"] for m in sent], [511, 511, 511, 511])
+        self.assertEqual([m["param1"] for m in sent], [32, 193, 24, 1])
+        self.assertEqual({m["param2"] for m in sent}, {100000})
+        self.assertEqual(self.link.commands, [])
+        self.assertEqual([r["message_id"] for r in self.link.stream_requests], [32, 193, 24, 1])
+        self.assertFalse(self.conn.sent_named("param_set_send"))
+
     def test_heartbeat_if_due(self):
         self.link.heartbeat_if_due()
         self.link.heartbeat_if_due()

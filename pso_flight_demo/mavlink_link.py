@@ -18,6 +18,12 @@ NETWORK_SCHEMES = ("tcp", "tcpin", "udp", "udpin", "udpout")
 MAV_CMD_DO_SET_MODE = 176
 MAV_CMD_COMPONENT_ARM_DISARM = 400
 MAV_CMD_NAV_TAKEOFF = 22
+MAV_CMD_SET_MESSAGE_INTERVAL = 511
+# SITL serial ports other than the MAVProxy one stream nothing until asked
+# (measured 2026-12-03, docs/ardupilot_sitl_findings.md). SET_MESSAGE_INTERVAL
+# applies to this link only and writes no parameter (decision D10).
+STREAM_MESSAGE_IDS = (32, 193, 24, 1)  # LOCAL_POSITION_NED, EKF_STATUS_REPORT, GPS_RAW_INT, SYS_STATUS
+STREAM_INTERVAL_US = 100000
 MAV_TYPE_GCS = 6
 MAV_FRAME_LOCAL_NED = 1
 MAV_MODE_FLAG_SAFETY_ARMED = 128
@@ -58,6 +64,7 @@ class MavlinkLink:
         self._last_gcs_heartbeat = None
         self.commands = []
         self.acknowledgements = []
+        self.stream_requests = []
 
     @classmethod
     def open(cls, link, baud=None, confirm_hardware="", **kwargs):
@@ -141,6 +148,14 @@ class MavlinkLink:
         self.connection.mav.command_long_send(self.connection.target_system, self.connection.target_component,
                                               command, 0, *params)
         self.commands.append(dict(command=command, params=params, sent=self.clock()))
+
+    def request_streams(self, message_ids=STREAM_MESSAGE_IDS, interval_us=STREAM_INTERVAL_US):
+        """Ask once per message for a telemetry rate on this link; not a flight command."""
+        for message_id in message_ids:
+            self.connection.mav.command_long_send(self.connection.target_system, self.connection.target_component,
+                                                  MAV_CMD_SET_MESSAGE_INTERVAL, 0, message_id, interval_us,
+                                                  0, 0, 0, 0, 0)
+            self.stream_requests.append(dict(message_id=message_id, interval_us=interval_us, sent=self.clock()))
 
     def set_mode(self, mode_id):
         self._command(MAV_CMD_DO_SET_MODE, MAV_MODE_FLAG_CUSTOM_MODE_ENABLED, mode_id)
