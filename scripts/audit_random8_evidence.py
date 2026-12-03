@@ -21,6 +21,9 @@ from pso_flight_demo.sdf_world import load_sdf
 from pso_flight_demo.geometry import FlightEnvironment
 
 
+FLIGHT_DIRECTORIES={'px4':'pso_x500','ardupilot':'pso_iris'}  # evidence folder -> spawned execution model
+
+
 def verify(run):
     report = audit(run)
     assert all(s['native_trail_verified'] for s in report['sessions']), 'Missing measured GUI trail'
@@ -48,8 +51,9 @@ def verify(run):
         report['geometry'].append(geometry_check(world.source, file.parent / 'overlay_scene.pbtxt'))
     report['measured_flights'] = []
     for file in run.rglob('telemetry.csv'):
-        if file.parent.name != 'px4':
+        if file.parent.name not in FLIGHT_DIRECTORIES:
             continue
+        model = FLIGHT_DIRECTORIES[file.parent.name]
         rows = list(csv.DictReader(file.open()))
         points = np.array([[float(row[k]) for k in ('x_enu_m', 'y_enu_m', 'z_enu_m')] for row in rows])
         clearance = minimum_aabb_clearance(points, world.boxes)
@@ -64,8 +68,20 @@ def verify(run):
         spawn_file = file.parent / 'gazebo/vehicle_spawn_audit.json'
         if spawn_file.exists():
             spawn = json.loads(spawn_file.read_text())
-            assert spawn['execution_models'] == ['pso_x500']
+            assert spawn['execution_models'] == [model]
             live_scene_snapshot = True
+        elif model == 'pso_iris':
+            import xml.etree.ElementTree as ET
+            runtime = ET.parse(file.parent / 'sitl_world.sdf').getroot().find('world')
+            assert not any('iris' in (m.get('name') or '').lower() for m in runtime.findall('model'))
+            assert not any('iris' in (i.findtext('name') or i.findtext('uri') or '').lower()
+                           for i in runtime.findall('include'))
+            adapter = (ROOT / 'pso_flight_demo/ardupilot_adapter.py').read_text()
+            assert adapter.count("sim.request('create', EntityFactory(sdf=include, name=MODEL") == 1
+            assert "MODEL = 'pso_iris'" in adapter and config['model'] == 'pso_iris'
+            spawn = dict(execution_models=['pso_iris'],live_scene_snapshot=False,
+                evidence='Runtime world contains no Iris; ArduPilot adapter has one pso_iris spawn request')
+            live_scene_snapshot = False
         else:
             # No concurrent Scene observer was attached to this run. Verify
             # the deterministic spawn path and runtime world; report the
@@ -87,7 +103,7 @@ def verify(run):
         report['measured_flights'].append(dict(telemetry=str(file), samples=len(points),
             min_continuous_physical_aabb_clearance_m=clearance,
             measured_inflated_aabb_collision=False,radius_m=.6,margin_m=.25,
-            landed=True, disarmed=True, single_x500=True,
+            landed=True, disarmed=True, single_x500=model == 'pso_x500', execution_model=model,
             live_scene_snapshot=live_scene_snapshot,spawn_verification=spawn.get('evidence','Scene readback')))
     return report
 

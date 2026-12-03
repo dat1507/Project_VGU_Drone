@@ -42,6 +42,7 @@ def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True):
         command+=['--mode',mode,'--gui' if gui else '--headless','--screenshots','--show-paths','both',
             '--show-waypoints','--waypoint-indices','--show-actual-track','--preview-seconds','3','--final-hold','2']
         if mode=='replay':command+=['--show-variants','--speed','4','--hold','0']
+        elif mode=='ardupilot':command+=['--ardupilot-timeout','180']
         else:command+=['--px4-timeout','180']
     return command
 
@@ -78,6 +79,11 @@ def px4_candidate_preflight(world_cfg,scenario):
     return results
 
 
+def needs_candidate_preflight(mode,action,scenario_name):
+    """Nonbaseline SITL flights (PX4 or ArduPilot) recheck both raw paths first."""
+    return mode in ('px4','ardupilot') and action in ('demo','suite') and scenario_name!='baseline'
+
+
 def execute(command,root,tag,metadata):
     output=root/tag;log=root/(tag+'.log')
     if output.exists() or log.exists():raise FileExistsError('Choose a new output root/label; evidence already exists: '+tag)
@@ -94,7 +100,7 @@ def main():
     parser.add_argument('--manifest',type=Path,default=MANIFEST)
     parser.add_argument('--world',choices=['all','warehouse','obstacle','random8'],default='all')
     parser.add_argument('--scenario',choices=['all','baseline','challenging','stress','multi_obstacle','cylinders_avoidance'],default='all')
-    parser.add_argument('--mode',choices=['replay','px4'],default='replay')
+    parser.add_argument('--mode',choices=['replay','px4','ardupilot'],default='replay')
     parser.add_argument('--algorithms',choices=['standard','enhanced','both'],default='both')
     parser.add_argument('--seeds',nargs='+',type=int,default=[42])
     parser.add_argument('--random8-extra-seeds',nargs='*',type=int,default=[])
@@ -115,7 +121,7 @@ def main():
         names=['baseline'] if args.action=='suite' else [s for s in world['scenarios'] if args.scenario in ('all',s)]
         for name in names:
             scenario=world['scenarios'][name]
-            if args.mode=='px4' and args.action in ('demo','suite') and name!='baseline':
+            if needs_candidate_preflight(args.mode,args.action,name):
                 try:
                     route_check=px4_candidate_preflight(world,scenario)
                     print(f'PX4 candidate preflight PASS: both selected raw PSO paths clear for {world["id"]}/{name}',flush=True)

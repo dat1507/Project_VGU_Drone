@@ -66,7 +66,7 @@ def plan(args,out):
     if any(v['safety_inflated_collision'] for v in endpoints.values()) and not args.allow_collisions:
         bad=[key for key,value in endpoints.items() if value['safety_inflated_collision']]
         raise ValueError(f'{bad} intersects inflated obstacle or leaves planner bounds (radius={args.radius}, margin={args.margin})')
-    if args.command=='demo' and args.mode in ('px4','auto'):
+    if args.command=='demo' and args.mode in ('px4','auto','ardupilot'):
         try:validate_px4_scenario(world,env,start,goal,args)
         except ValueError as exc:
             if args.mode!='auto' or args.fallback!='replay' or args.allow_collisions:raise
@@ -169,6 +169,7 @@ def parser():
     p=argparse.ArgumentParser(description=__doc__,epilog="Legacy commands remain available: geometry, capture, waypoint, follow, and plan --anchor.")
     sub=p.add_subparsers(dest='command',required=True)
     doc=sub.add_parser('doctor');doc.add_argument('--px4',action='store_true',help='Check the actual sourced ROS/PX4 worker runtime without starting simulation')
+    doc.add_argument('--ardupilot',action='store_true',help='Check ArduPilot SITL binary, ardupilot_gazebo plugin and MAVLink worker imports without starting simulation')
     compare=sub.add_parser('compare');compare.add_argument('run',type=Path)
     inspect=sub.add_parser('inspect-world',help='Validate SDF/resources and report static geometry without launching simulation')
     inspect.add_argument('--world',type=Path,required=True)
@@ -207,7 +208,7 @@ def parser():
             cmd.add_argument('--preview',action='store_true',help='Open GUI with planned routes only; never launch PX4')
             cmd.set_defaults(gui=True)
         if name=='demo':
-            cmd.add_argument('--mode',choices=['replay','px4','auto'],default='replay')
+            cmd.add_argument('--mode',choices=['replay','px4','auto','ardupilot'],default='replay')
             cmd.add_argument('--fallback',choices=['none','replay'],default='none')
             g=cmd.add_mutually_exclusive_group();g.add_argument('--gui',action='store_true');g.add_argument('--headless',action='store_true')
             cmd.add_argument('--speed',type=float,default=2.)
@@ -215,6 +216,9 @@ def parser():
             cmd.add_argument('--hold',type=float,default=2.)
             cmd.add_argument('--px4-root',type=Path,default=Path(os.environ.get('PSO_PX4_ROOT',str(Path.home()/'PX4-Autopilot'))))
             cmd.add_argument('--px4-timeout',type=float,default=120.)
+            cmd.add_argument('--ardupilot-root',type=Path,default=Path(os.environ.get('PSO_ARDUPILOT_ROOT',str(Path.home()/'ardupilot'))))
+            cmd.add_argument('--ardupilot-gazebo-root',type=Path,default=Path(os.environ.get('PSO_ARDUPILOT_GAZEBO_ROOT',str(Path.home()/'ardupilot_gazebo'))))
+            cmd.add_argument('--ardupilot-timeout',type=float,default=180.,help='ArduPilot SITL flight deadline, seconds (SITL only; not real-flight evidence)')
     return p
 
 
@@ -230,7 +234,12 @@ def main(argv=None):
         if args.px4:
             from .px4_runtime import inspect_runtime
             result['px4_runtime']=inspect_runtime()
+        if args.ardupilot:
+            from .ardupilot_runtime import inspect_runtime as inspect_ardupilot
+            result['ardupilot_runtime']=inspect_ardupilot()
+            result['ready']=result['ardupilot_runtime']['ready']
         print(json.dumps(result,indent=2))
+        if args.ardupilot and not result['ardupilot_runtime']['ready']:return 2
         return 2 if args.px4 and not result['px4_runtime']['ready'] else 0
     if args.command=='compare':
         for f in sorted(args.run.glob('*.json')):
@@ -252,6 +261,9 @@ def main(argv=None):
     print(f'OUTPUT={out}',flush=True)
     try:
         if args.command=='demo':args.resource_path.append(args.px4_root/'Tools/simulation/gz/models')
+        if args.command=='demo' and args.mode=='ardupilot':
+            os.environ['PSO_ARDUPILOT_ROOT']=str(args.ardupilot_root.resolve())
+            os.environ['PSO_ARDUPILOT_GAZEBO_ROOT']=str(args.ardupilot_gazebo_root.resolve())
         world,env,routes=plan(args,out)
         comparison(routes,out)
         from .path_overlay import preview,view_points
@@ -275,6 +287,15 @@ def main(argv=None):
                     except Exception as exc:
                         route['execution']=dict(mode='px4',success=False,error=f'{type(exc).__name__}: {exc}')
                     route['px4_attempt']=dict(route['execution'])
+                    write_json(out/f'{algorithm}.json',route)
+                elif args.mode=='ardupilot':
+                    try:
+                        if not route['feasible']:raise ValueError('ArduPilot SITL refuses geometrically infeasible route')
+                        from .ardupilot_adapter import execute as execute_ardupilot
+                        route['execution']=execute_ardupilot(args,world,env,route,out/algorithm/'ardupilot',routes=routes)
+                    except Exception as exc:
+                        route['execution']=dict(mode='ardupilot',firmware='ArduPilot SITL',success=False,error=f'{type(exc).__name__}: {exc}')
+                    route['ardupilot_attempt']=dict(route['execution'])
                     write_json(out/f'{algorithm}.json',route)
                 if args.mode=='replay' or (args.mode=='auto' and not route['execution']['success'] and args.fallback=='replay'):
                     try:

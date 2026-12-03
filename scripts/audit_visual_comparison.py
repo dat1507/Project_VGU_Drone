@@ -17,7 +17,15 @@ from gz.msgs10.marker_v_pb2 import Marker_V
 from PIL import Image, ImageStat
 
 
+FLIGHT_MODES=('px4','ardupilot')
+
+
 def read(path):return json.loads(path.read_text())
+
+
+def sample_count(execution):
+    """PX4 counts DDS odometry samples; ArduPilot counts measured MAVLink/ground-truth samples."""
+    return execution.get('odometry_samples' if execution.get('mode')=='px4' else 'measured_samples',0)
 
 
 def audit(run):
@@ -89,10 +97,10 @@ def audit(run):
     assert reports,'No overlay evidence found'
     for r in routes.values():
         e=r['execution']
-        if e.get('mode')=='px4':
+        if e.get('mode') in FLIGHT_MODES:
             assert e['success'] and e['status']=='LANDED_AFTER_ROUTE' and e['takeoff_observed']
             assert len(e['waypoint_arrivals'])==len(r['selected_waypoints'])
-            assert e['odometry_samples']>0 and e['goal_error_m']<.3
+            assert sample_count(e)>0 and e['goal_error_m']<.3
     return dict(run=str(run),status='PASS',sessions=reports)
 
 
