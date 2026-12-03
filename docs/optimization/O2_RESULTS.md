@@ -1,0 +1,38 @@
+# O2: biến thể `enhanced_clearance` (mở rộng, không thuộc bản tái hiện luận văn)
+
+Fitness = độ dài + 10.000 × va chạm + λ · max(0, d_safe − `path_clearance`) (phạt tuyến tính; `path_clearance` lấy mẫu 32 điểm/đoạn,
+khoảng cách tới AABB thật − 0,85 m). Lịch quán tính như `enhanced`. Standard/Enhanced không đổi (hồi quy planner đạt).
+
+## Tinh chỉnh (seed 0–19) — Step 1
+Lệnh, với mỗi cặp D ∈ {0.15, 0.30, 0.45}, L ∈ {1, 10, 100}:
+`python3 scripts/multi_seed_study.py --worlds all --algorithms standard enhanced enhanced_clearance --seeds 0-19 --d-safe D --lam L --output-root runs --label O2_tune_dD_lL`
+→ 9 thư mục `runs/stats_20261203T1557..1624*_O2_tune_d*_l*/` (mỗi thư mục 180 dòng).
+Cách làm với hai bản cũ: **chạy lại** trong mỗi study thay vì dùng lại `results.csv` của O1; đã kiểm tra 1080/1080 dòng
+Standard/Enhanced trùng `length_m` với O1 (`runs/stats_20261203T154850Z_O1`). Thời gian: ≈ 3,3 phút/cấu hình
+(`enhanced_clearance` warehouse ≈ 6,5 s/lần so với 0,52 s của Enhanced).
+
+## Áp quy tắc khai báo trước — Step 2 (ghi trước khi chạy seed 20–49)
+Script: `python3 docs/optimization/data/o2_select.py runs/stats_*_O2_tune_* --csv docs/optimization/data/O2_tuning_table.csv`.
+Đủ điều kiện = ở **từng** world: tỉ lệ khả thi ≥ Enhanced và trung vị độ dài (seed cả hai cùng khả thi) ≤ 1,10 × Enhanced.
+Chọn trung bình-theo-world của trung vị `min_slack_m` (của `enhanced_clearance`, trên seed nó khả thi) cao nhất; chênh < 0,01 m → λ nhỏ hơn rồi d_safe nhỏ hơn.
+
+| d_safe | λ | đủ ĐK | warehouse: tỉ số độ dài / slack | obstacle: tỉ số / slack | random8: tỉ số / slack | TB slack |
+|---|---|---|---|---|---|---|
+| 0.15 | 1 | có | 1.0000 / 0.507 | 1.0000 / 2.680 | 1.0071 / 0.150 | 1.1124 |
+| 0.15 | 10 | có | 1.0005 / 0.507 | 1.0000 / 2.680 | 1.0065 / 0.151 | 1.1127 |
+| 0.15 | 100 | có | 1.0000 / 0.539 | 1.0000 / 2.680 | 1.0068 / 0.150 | 1.1234 |
+| 0.30 | 1 | có | 1.0001 / 0.531 | 1.0000 / 2.680 | 1.0120 / 0.300 | 1.1703 |
+| 0.30 | 10 | có | 1.0020 / 0.565 | 1.0000 / 2.680 | 1.0124 / 0.301 | 1.1819 |
+| 0.30 | 100 | có | 1.0007 / 0.492 | 1.0000 / 2.680 | 1.0134 / 0.301 | 1.1578 |
+| 0.45 | 1 | có | 0.9985 / 0.559 | 1.0000 / 2.680 | 1.0164 / 0.355 | 1.1982 |
+| 0.45 | 10 | có | 0.9982 / 0.571 | 1.0000 / 2.680 | 1.0296 / 0.450 | 1.2339 |
+| 0.45 | 100 | có | 0.9975 / 0.600 | 1.0000 / 2.680 | 1.0553 / 0.450 | 1.2434 |
+
+Tham chiếu Enhanced (seed 0–19): tỉ lệ khả thi 100% ở cả 3 world; trung vị slack warehouse 0.507, obstacle 2.680, random8 0.081 m;
+tỉ lệ khả thi của `enhanced_clearance` cũng 100% ở mọi cấu hình.
+
+**Cấu hình được chọn (đóng băng): d_safe = 0,45 m, λ = 10.** Cao nhất là (0,45; 100) với 1,2434, nhưng (0,45; 10) kém 0,0095 m < 0,01 m
+nên coi là hòa và chọn λ nhỏ hơn theo quy tắc.
+
+Ghi chú theo số (không đổi quy tắc): ở obstacle mọi đường đã có slack > 0,45 m nên phạt bằng 0 và `enhanced_clearance` cho
+đường giống hệt Enhanced. Trung bình-theo-world bị world obstacle (slack ≈ 2,68 m) chi phối về độ lớn, nhưng thứ hạng chỉ đến từ warehouse và random8.
