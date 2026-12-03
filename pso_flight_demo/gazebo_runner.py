@@ -91,7 +91,8 @@ def marker_sdf(name,path,color,collisions=(),waypoints=False,width=.065,dashed=F
 
 
 class GazeboSession:
-    def __init__(self, world, output, gui=False, px4_root=PX4_ROOT, view_path=None, resource_paths=(),camera_pose=None):
+    def __init__(self, world, output, gui=False, px4_root=PX4_ROOT, view_path=None, resource_paths=(),camera_pose=None,
+                 model_paths=(), plugin_paths=()):
         self.world = Path(world).resolve()
         self.output = Path(output).resolve()
         self.output.mkdir(parents=True, exist_ok=True)
@@ -101,8 +102,8 @@ class GazeboSession:
                         GZ_HOMEDIR=str(self.output / 'gz_home'),
                         XDG_CACHE_HOME=str(self.output / 'cache'),
                         GZ_LOG_PATH=str(self.output / 'gz_logs'), DCONF_BACKEND='memory')
-        resources = [str(self.world.parent), str(px4_root / 'Tools/simulation/gz/models'),*map(str,resource_paths)]
-        self.env['GZ_SIM_SYSTEM_PLUGIN_PATH'] = os.pathsep.join([str(px4_root/'build/px4_sitl_default/src/modules/simulation/gz_plugins'),self.env.get('GZ_SIM_SYSTEM_PLUGIN_PATH','')])
+        resources = [str(self.world.parent), str(px4_root / 'Tools/simulation/gz/models'),*map(str,resource_paths),*map(str,model_paths)]
+        self.env['GZ_SIM_SYSTEM_PLUGIN_PATH'] = os.pathsep.join([*map(str,plugin_paths),str(px4_root/'build/px4_sitl_default/src/modules/simulation/gz_plugins'),self.env.get('GZ_SIM_SYSTEM_PLUGIN_PATH','')])
         self.env['GZ_SIM_RESOURCE_PATH'] = os.pathsep.join(resources + [self.env.get('GZ_SIM_RESOURCE_PATH','')])
         self.gui = gui
         self.view_path = view_path

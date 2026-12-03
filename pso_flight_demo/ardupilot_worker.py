@@ -266,7 +266,17 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
     return result
 
 
+def check_imports():
+    import importlib
+    modules = {name: str(importlib.import_module(name).__file__)
+               for name in ('numpy', 'pymavlink.mavutil', 'gz.transport13', 'gz.msgs10.pose_v_pb2')}
+    return dict(ready=True, executable=sys.executable, prefix=sys.prefix, modules=modules)
+
+
 def main():
+    if sys.argv[1:] == ['--check-runtime']:
+        print(json.dumps(check_imports(), indent=2))
+        return 0
     config = json.loads(Path(sys.argv[1]).read_text())
     from .groundtruth import GazeboPoseObserver
     from .mavlink_link import MavlinkLink

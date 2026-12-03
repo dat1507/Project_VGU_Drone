@@ -10,7 +10,8 @@ import time
 
 
 class SensorWitness:
-    def __init__(self,sim,model='pso_x500'):
+    def __init__(self,sim,model='pso_x500',streams=None):
+        """``streams``: optional [(name, full topic, message class)]; default is the PX4 x500 set."""
         from gz.msgs10.imu_pb2 import IMU
         from gz.msgs10.magnetometer_pb2 import Magnetometer
         from gz.msgs10.fluid_pressure_pb2 import FluidPressure
@@ -19,8 +20,8 @@ class SensorWitness:
         base=f'/world/{sim.name}/model/{model}/link/base_link/sensor/'
         specs=[('imu','imu_sensor/imu',IMU),('magnetometer','magnetometer_sensor/magnetometer',Magnetometer),
                ('barometer','air_pressure_sensor/air_pressure',FluidPressure),('gps','navsat_sensor/navsat',NavSat)]
-        for name,suffix,cls in specs:
-            topic=base+suffix
+        specs=[(name,base+suffix,cls) for name,suffix,cls in specs] if streams is None else list(streams)
+        for name,topic,cls in specs:
             self.samples[name]=dict(topic=topic,message=cls.DESCRIPTOR.full_name,count=0,first_stamp=None,last_stamp=None)
             def receive(msg,key=name):
                 stamp=msg.header.stamp.sec+msg.header.stamp.nsec*1e-9
@@ -42,7 +43,7 @@ class SensorWitness:
             if ready or now>=deadline:
                 (self.sim.output/'sensor_preflight.json').write_text(json.dumps(dict(ready=ready,missing=missing,streams=report),indent=2))
                 if missing:raise RuntimeError(f'Gazebo sensor preflight failed before PX4 launch: {missing}; inspect sensor_preflight.json')
-                print('Gazebo sensor preflight PASS: advancing IMU, magnetometer, barometer and GPS',flush=True)
+                print('Gazebo sensor preflight PASS: advancing '+', '.join(report),flush=True)
                 return report
             time.sleep(.05)
 
