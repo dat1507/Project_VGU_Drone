@@ -56,3 +56,6 @@ Evidence: `runs/ardupilot_smoke_20261203_090227/findings.json`; owner confirmed 
 - GCS failsafe: `FS_GCS_ENABLE` = 0 (disabled), `FS_GCS_TIMEOUT` = 5. With these defaults the vehicle does not react to loss of the companion heartbeat; worker-side loss handling is the only reaction in SITL. Not changed (D10). Relevant for hardware later.
 - 0.2 m/s / 0.25 m tracking limits: not applicable to this worker (it uses px4_worker gates, not RouteTracker); flight speed/accuracy measured in Task 8.
 - Ubuntu 24.04: works (above).
+
+## Task 6 — pre-existing test order dependence (owner: record, do not fix)
+- `pso_flight_demo.tests.test_raw_pso_gazebo.SafetyTests.test_installed_transport_properties_and_isolated_cli_request_with_fake_node` fails with `TypeError: No message class registered for 'gz.msgs.Model'` when run alone or as `python3 -m unittest pso_flight_demo.tests.test_ardupilot_adapter pso_flight_demo.tests.test_raw_pso_gazebo pso_flight_demo.tests.test_session_launcher` (plan Task 6 Step 4). It fails identically at `be29312` (before Task 6). It passes under `python3 -m unittest discover -s pso_flight_demo/tests` (501 tests OK, 1 skipped, after Task 6), where another module imports `gz.msgs10.model_pb2` first.
