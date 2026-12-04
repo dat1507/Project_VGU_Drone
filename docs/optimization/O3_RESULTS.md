@@ -98,7 +98,7 @@ Chuyến waypoint so sánh là chuyến **mới** cùng lần quét (không dùn
 | random8 | enhanced | waypoint | True | 8.00 | 0.138 | 3.54 | 4.08 | 0 | 0.911 | True |
 | random8 | enhanced | carrot 0.5 | True | 18.82 | 0.122 | 0.56 | 1.27 | 0 | 0.912 | True |
 | random8 | enhanced | carrot 1.0 | True | 10.10 | 0.120 | 1.06 | 1.39 | 0 | 0.912 | True |
-| random8 | enhanced | carrot 2.0 | True | 7.11 | 0.168 | 1.63 | 2.25 | 0 | 0.902 | True |
+| random8 | enhanced | carrot 2.0 | True | 7.11 | 0.168 | 1.63 | 2.23 | 0 | 0.902 | True |
 
 Áp quy tắc khai báo trước (đạt khi, so với waypoint cùng world/thuật toán/seed: hoàn thành nhanh hơn **và** `route_cross_track_max_m`
 không lớn hơn **và** không chuyến nào dừng vì cổng an toàn; chọn `v` lớn nhất đạt trên **mọi** chuyến):
@@ -117,6 +117,8 @@ Vì không `v` nào đạt, dùng `--follow waypoint`. Lệnh:
 `python scripts/research_benchmark.py demo --mode ardupilot --headless --world W --scenario baseline --algorithms both --path simplified --follow waypoint --output-root runs/ardupilot_O3a_<UTC>_simplified_waypoint_<W>`
 → `runs/ardupilot_O3a_20261204T022442Z_simplified_waypoint_warehouse`, `..._20261204T022616Z_..._obstacle`, `..._20261204T022751Z_..._random8`.
 Đo: `docs/optimization/data/tracking_O3a_simplified_flight.csv`. So với chuyến `raw` waypoint của Step 1 (cùng world/thuật toán/seed).
+
+**Sàn khoảng hở của các đường đã bay:** lệnh trên không truyền `--d-safe`, nên cả 6 đường rút gọn dùng `d_floor = 0` (`simplification.d_floor_m = 0.0` trong `standard.json`/`enhanced.json`), khác nghiên cứu O3a ở trên (`d_floor = 0,45`). Với `d_floor = 0` quy tắc chỉ bảo đảm không va chạm, không bảo đảm giữ slack. Tính lại sau đó bằng `path_clearance` (32 mẫu/đoạn) trên `raw_waypoints` và `simplified_waypoints` đã lưu: slack không giảm ở chuyến nào — warehouse standard 0.363 → 0.581, enhanced 0.462 → 0.581; obstacle standard 2.700 → 2.750, enhanced 2.646 → 2.750; random8 standard 0.089 → 0.089, enhanced 0.082 → 0.082 (m).
 
 | world | thuật toán | điểm | kết quả | hoàn thành (s) simplified / raw | cross_track_max (m) simplified / raw | a max (m/s²) simplified / raw | v max (m/s) | k/c vật cản nhỏ nhất (m) | strict |
 |---|---|---|---|---|---|---|---|---|---|
