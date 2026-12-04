@@ -63,3 +63,86 @@ Nêu thẳng theo số:
   Enhanced 5 → 3 (9.018 → 9.016 m), `enhanced_clearance` không đổi (5 điểm, 9.344 m, slack 0.450).
 
 Chưa có số đo bay của đường rút gọn; mục "O3a bay thật trong SITL" làm ở Task 9 Step 1b.
+
+## O3b: quét `v` trong ArduPilot SITL (Task 9 Step 1)
+Nhãn: `mode='ardupilot'`, `firmware='ArduPilot SITL'` — không phải bằng chứng bay thật. Mỗi ô là **một** chuyến (một seed manifest), không phải thống kê.
+
+Lệnh (mỗi lần một `--output-root` mới, môi trường như `docs/ARDUPILOT_SITL_GUIDE_VI.md`: `.venv` + `PYTHONPATH=/usr/lib/python3/dist-packages`):
+`python scripts/research_benchmark.py demo --mode ardupilot --headless --world W --scenario baseline --algorithms both --follow waypoint|carrot [--carrot-speed V] --output-root runs/ardupilot_O3b_<UTC>_<kiểu>_<W>`
+với kiểu ∈ {waypoint, carrot0.5, carrot1.0, carrot2.0}; 12 thư mục `runs/ardupilot_O3b_20261204T0159..0222*`; lead = 1,5 m (mặc định).
+Đo: `python3 scripts/tracking_metrics.py <24 thư mục> --csv docs/optimization/data/tracking_O3b_sweep.csv`. Code tại commit `1203de9`.
+Chuyến waypoint so sánh là chuyến **mới** cùng lần quét (không dùng 6 chuyến cũ).
+
+| world | thuật toán | kiểu | thành công | hoàn thành (s) | cross_track_max (m) | v max (m/s) | a max (m/s²) | dừng | k/c vật cản nhỏ nhất (m) | strict |
+|---|---|---|---|---|---|---|---|---|---|---|
+| warehouse | standard | waypoint | True | 24.59 | 0.190 | 1.78 | 3.09 | 0 | 1.241 | True |
+| warehouse | standard | carrot 0.5 | True | 31.20 | 0.165 | 0.54 | 1.15 | 0 | 1.230 | True |
+| warehouse | standard | carrot 1.0 | True | 16.29 | 0.233 | 1.13 | 1.45 | 0 | 1.254 | True |
+| warehouse | standard | carrot 2.0 | True | 11.29 | 0.281 | 1.61 | 2.28 | 0 | 1.330 | True |
+| warehouse | enhanced | waypoint | True | 24.91 | 0.119 | 1.76 | 3.02 | 0 | 1.348 | True |
+| warehouse | enhanced | carrot 0.5 | True | 29.72 | 0.126 | 0.57 | 1.19 | 0 | 1.328 | True |
+| warehouse | enhanced | carrot 1.0 | True | 15.61 | 0.114 | 1.05 | 1.45 | 0 | 1.336 | True |
+| warehouse | enhanced | carrot 2.0 | True | 10.79 | 0.127 | 1.64 | 2.25 | 0 | 1.342 | True |
+| obstacle | standard | waypoint | True | 20.60 | 0.124 | 1.02 | 1.99 | 0 | 3.530 | True |
+| obstacle | standard | carrot 0.5 | True | 18.70 | 0.154 | 0.54 | 1.21 | 0 | 3.524 | True |
+| obstacle | standard | carrot 1.0 | True | 10.01 | 0.205 | 1.05 | 1.42 | 0 | 3.540 | True |
+| obstacle | standard | carrot 2.0 | True | 7.10 | 0.225 | 1.60 | 2.25 | 0 | 3.586 | True |
+| obstacle | enhanced | waypoint | True | 19.09 | 0.153 | 1.20 | 2.15 | 0 | 3.487 | True |
+| obstacle | enhanced | carrot 0.5 | True | 17.10 | 0.108 | 0.53 | 1.22 | 0 | 3.497 | True |
+| obstacle | enhanced | carrot 1.0 | True | 9.19 | 0.135 | 1.06 | 1.44 | 0 | 3.496 | True |
+| obstacle | enhanced | carrot 2.0 | True | 6.43 | 0.150 | 1.59 | 2.32 | 0 | 3.505 | True |
+| random8 | standard | waypoint | True | 7.62 | 0.269 | 3.60 | 4.00 | 0 | 0.916 | True |
+| random8 | standard | carrot 0.5 | True | 19.11 | 0.112 | 0.54 | 1.16 | 0 | 0.919 | True |
+| random8 | standard | carrot 1.0 | True | 10.20 | 0.121 | 1.06 | 1.43 | 0 | 0.919 | True |
+| random8 | standard | carrot 2.0 | True | 7.01 | 0.183 | 1.65 | 2.25 | 0 | 0.909 | True |
+| random8 | enhanced | waypoint | True | 8.00 | 0.138 | 3.54 | 4.08 | 0 | 0.911 | True |
+| random8 | enhanced | carrot 0.5 | True | 18.82 | 0.122 | 0.56 | 1.27 | 0 | 0.912 | True |
+| random8 | enhanced | carrot 1.0 | True | 10.10 | 0.120 | 1.06 | 1.39 | 0 | 0.912 | True |
+| random8 | enhanced | carrot 2.0 | True | 7.11 | 0.168 | 1.63 | 2.25 | 0 | 0.902 | True |
+
+Áp quy tắc khai báo trước (đạt khi, so với waypoint cùng world/thuật toán/seed: hoàn thành nhanh hơn **và** `route_cross_track_max_m`
+không lớn hơn **và** không chuyến nào dừng vì cổng an toàn; chọn `v` lớn nhất đạt trên **mọi** chuyến):
+- 0,5 m/s: **không đạt** (chậm hơn ở warehouse ×2, random8 ×2; obstacle standard lệch ngang 0.154 > 0.124).
+- 1,0 m/s: **không đạt** (lệch ngang lớn hơn: warehouse standard 0.233 > 0.190, obstacle standard 0.205 > 0.124; random8 chậm hơn ×2: 10.2/10.1 s so với 7.6/8.0 s).
+- 2,0 m/s: **không đạt** (lệch ngang lớn hơn: warehouse standard/enhanced, obstacle standard, random8 enhanced 0.168 > 0.138).
+- Không chạy 3,0 m/s (chỉ chạy khi cả ba đạt).
+
+**Kết luận theo quy tắc: không `v` nào đạt → giữ `--follow waypoint` làm mặc định.** Nhận xét chỉ theo số: mọi 24 chuyến thành công, không dừng
+giữa đường, mọi chuyến giữ ≥ 0,85 m tới AABB thật; `carrot` giảm gia tốc lớn nhất (≈1,2–2,3 so với 2,0–4,1 m/s²) và rút ngắn thời gian ở
+warehouse/obstacle với v ≥ 1,0, nhưng làm tăng lệch ngang ở đường Standard (nhiều góc rẽ) và chậm hơn ở random8 (kiểu waypoint ở random8
+đạt ~3,6 m/s vì chỉ có 5 điểm).
+
+## O3a bay thật trong SITL: đường rút gọn (Task 9 Step 1b)
+Vì không `v` nào đạt, dùng `--follow waypoint`. Lệnh:
+`python scripts/research_benchmark.py demo --mode ardupilot --headless --world W --scenario baseline --algorithms both --path simplified --follow waypoint --output-root runs/ardupilot_O3a_<UTC>_simplified_waypoint_<W>`
+→ `runs/ardupilot_O3a_20261204T022442Z_simplified_waypoint_warehouse`, `..._20261204T022616Z_..._obstacle`, `..._20261204T022751Z_..._random8`.
+Đo: `docs/optimization/data/tracking_O3a_simplified_flight.csv`. So với chuyến `raw` waypoint của Step 1 (cùng world/thuật toán/seed).
+
+| world | thuật toán | điểm | kết quả | hoàn thành (s) simplified / raw | cross_track_max (m) simplified / raw | a max (m/s²) simplified / raw | v max (m/s) | k/c vật cản nhỏ nhất (m) | strict |
+|---|---|---|---|---|---|---|---|---|---|
+| warehouse | standard | 2 | **FAILED** | — / 24.59 | 0.108 / 0.190 | 3.49 / 3.09 | 5.33 | 1.568 | True |
+| warehouse | enhanced | 2 | **FAILED** | — / 24.91 | 0.122 / 0.119 | 3.55 / 3.02 | 5.77 | 1.420 | True |
+| obstacle | standard | 2 | LANDED_AFTER_ROUTE | 3.39 / 20.60 | 0.098 / 0.124 | 4.03 / 1.99 | 4.39 | 3.594 | True |
+| obstacle | enhanced | 2 | LANDED_AFTER_ROUTE | 3.30 / 19.09 | 0.111 / 0.153 | 3.96 / 2.15 | 4.40 | 3.595 | True |
+| random8 | standard | 3 | LANDED_AFTER_ROUTE | 5.18 / 7.62 | **0.639** / 0.269 | 4.06 / 4.00 | 3.60 | 0.861 | True |
+| random8 | enhanced | 3 | LANDED_AFTER_ROUTE | 5.19 / 8.00 | **0.487** / 0.138 | 4.11 / 4.08 | 3.54 | **0.835** | **False** |
+
+Lỗi nguyên văn (warehouse, cả hai): `ValueError: ANCHOR_DRIFT: EKF differs from Gazebo ground truth by 0.510 m (limit 0.500 m)` (standard),
+`... by 0.518 m (limit 0.500 m)` (enhanced), xảy ra ngay sau khi chuyển sang `follow` với một mục tiêu cách 14,4 m; xe tăng tốc tới 5,3–5,8 m/s.
+Cổng an toàn hoạt động đúng; không nới ngưỡng.
+
+Nêu thẳng: đường rút gọn bay bằng kiểu waypoint **không an toàn hơn**: (1) mục tiêu nhảy xa làm xe tăng tốc mạnh (warehouse thất bại ở cổng
+ANCHOR_DRIFT); (2) ở random8 xe cắt góc ở 3,5 m/s, lệch ngang 0,49–0,64 m (gấp 2–4 lần đường raw) và chuyến Enhanced **vào vùng đệm**
+(0,835 m < 0,85 m; worker không dừng vì cổng va chạm của worker chỉ dùng `radius`, không gồm `margin`). Đường rút gọn được chứng nhận ở bước
+lập kế hoạch, nhưng kiểu bám waypoint không giữ xe trên đường đó khi đoạn dài và góc rẽ gắt.
+
+## Kiểm lại `d_safe` sau O3b (Task 9 Step 3)
+`d_safe` đã đóng băng = 0,45 m. Kiểu bám đã chọn = `waypoint`.
+- Đường `raw`, waypoint (Step 1, 6 chuyến): `route_cross_track_max_m` 0.119–0.269 m < 0,45 m.
+- Đường `simplified`, waypoint (Step 1b, 4 chuyến hoàn thành): 0.098–0.639 m; random8 **0.639 m và 0.487 m > 0,45 m**.
+- Các chuyến `carrot` (không được chọn): 0.108–0.281 m < 0,45 m.
+
+**Khuyến nghị (không tự đổi `d_safe`, chờ chủ dự án):** với đường `raw` + waypoint, `d_safe = 0,45 m` lớn hơn độ lệch ngang đo được.
+Với đường rút gọn + waypoint, độ lệch ngang ở random8 vượt `d_safe` và đã có một chuyến vào vùng đệm, nên **không** nên dùng
+`--path simplified` với `--follow waypoint` khi có vật cản gần; nếu muốn dùng đường rút gọn thì cần kiểu bám giữ xe trên đường
+(ví dụ `carrot`, chưa thử với đường rút gọn) hoặc tăng `d_safe` cho đường rút gọn — cả hai cần chủ dự án quyết định và đo lại.
