@@ -148,3 +148,9 @@ lập kế hoạch, nhưng kiểu bám waypoint không giữ xe trên đường 
 Với đường rút gọn + waypoint, độ lệch ngang ở random8 vượt `d_safe` và đã có một chuyến vào vùng đệm, nên **không** nên dùng
 `--path simplified` với `--follow waypoint` khi có vật cản gần; nếu muốn dùng đường rút gọn thì cần kiểu bám giữ xe trên đường
 (ví dụ `carrot`, chưa thử với đường rút gọn) hoặc tăng `d_safe` cho đường rút gọn — cả hai cần chủ dự án quyết định và đo lại.
+
+**Quyết định của chủ dự án (2026-12-04): giữ `d_safe = 0,45 m`, không chạy thêm gì cho mục này.** Ghi rõ: với `--follow waypoint` ở random8
+`cylinders_avoidance` (đường raw, ArduPilot SITL, các chuyến bị hủy ở biên — số đo tới lúc hủy), `route_cross_track_max_m` lên tới **0.868 m**
+(Enhanced seed 29) và **0.867 m** (`enhanced_clearance` seed 26), vượt `d_safe` 0,45 m (nguồn `docs/optimization/data/tracking_O2_check_flights.csv`,
+`runs/ardupilot_O2check_20261204T023400Z_cylinders_avoidance`). Vì vậy `d_safe` **không phải chặn trên của sai số bám**: nó là khoảng hở
+mong muốn khi lập kế hoạch, không bảo đảm xe thật/SITL ở trong `d_safe` quanh đường.
