@@ -50,8 +50,24 @@ Bằng chứng mỗi thuật toán nằm ở `<output-root>/demo_ardupilot_<worl
 `MavlinkLink.open()` từ chối mọi kết nối không phải loopback (cổng serial như `/dev/ttyAMA0`, IP khác) trừ khi truyền đúng chuỗi `HARDWARE_CONTROL_APPROVED`. Worker benchmark **không bao giờ** truyền chuỗi này. Với tham số mặc định đo được, `FS_GCS_ENABLE = 0` (ArduPilot không tự phản ứng khi mất máy tính đồng hành) — cần xem lại trước khi bay thật.
 
 ## 7. Giới hạn đã biết
-- Chỉ kịch bản `baseline`; kịch bản khác vẫn đi qua `px4_candidate_preflight` nhưng chưa chạy với ArduPilot.
+- Kịch bản khác `baseline` (`cylinders_avoidance`, `multi_obstacle`) đã chạy ngày 2026-12-04 nhưng **24/24 chuyến bị hủy** vì tâm xe vượt biên lập kế hoạch (trần z = 3,2 m hoặc biên ngang); xem `docs/optimization/O2_RESULTS.md`. `px4_candidate_preflight` chỉ kiểm tra Standard/Enhanced ở seed của kịch bản.
 - Chưa có cách riêng phát hiện "EKF đổi gốc" qua MAVLink; đang dựa vào so sánh EKF với ground truth (0,5 m).
 - Hết hạn lệnh vị trí (`GUID_TIMEOUT` = 3 s) chưa đo hành vi.
 - Chạy `--headless` không có ảnh chụp, nên hai script audit dùng ảnh chưa chạy trên các lần này.
 - Chế độ `px4` vẫn còn nguyên, chưa gỡ.
+
+## 8. Tối ưu hóa (O1–O3): các lệnh
+Cùng môi trường như mục 2. Mỗi lần một `--output-root` mới. Kết quả và kết luận: `docs/optimization/O1_RESULTS.md`, `O2_RESULTS.md`, `O3_RESULTS.md`.
+```bash
+# Thống kê nhiều seed (không mở Gazebo); --resume <thư mục> để chạy tiếp khi bị ngắt
+python3 scripts/multi_seed_study.py --worlds all --algorithms standard enhanced enhanced_clearance --seeds 20-49 --d-safe 0.45 --lam 10 --output-root runs --label ten_moi
+# Bay SITL với kiểu bám "cà rốt" (mặc định vẫn là waypoint)
+python scripts/research_benchmark.py demo --mode ardupilot --headless --world warehouse --scenario baseline --algorithms both --follow carrot --carrot-speed 1.0 --output-root runs/ardupilot_carrot_$(date -u +%Y%m%dT%H%M%SZ)
+# Bay biến thể khoảng cách an toàn (mở rộng, không thuộc bản tái hiện luận văn); --seeds cho demo là tùy chọn
+python scripts/research_benchmark.py demo --mode ardupilot --headless --world random8 --scenario baseline --algorithms all --d-safe 0.45 --clearance-weight 10 --output-root runs/ardupilot_all_$(date -u +%Y%m%dT%H%M%SZ)
+# Đường rút gọn có chứng nhận (không khuyến nghị với --follow waypoint, xem O3_RESULTS.md)
+python scripts/research_benchmark.py demo --mode ardupilot --headless --world obstacle --scenario baseline --algorithms both --path simplified --output-root runs/ardupilot_simpl_$(date -u +%Y%m%dT%H%M%SZ)
+# Chỉ số bám đường từ telemetry có sẵn
+python3 scripts/tracking_metrics.py runs/<...>/<thuật toán>/ardupilot --csv /đường/dẫn/mới.csv
+```
+Kết luận đã đo (SITL): không tốc độ `carrot` nào đạt quy tắc khai báo trước → giữ `waypoint`; đường rút gọn + waypoint gây ANCHOR_DRIFT (warehouse) và vào vùng đệm (random8).

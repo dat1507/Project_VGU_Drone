@@ -64,3 +64,63 @@ Seed manifest (báo riêng): warehouse 42: Enhanced 14.490 m / slack 0.462 → C
 obstacle 42: giống hệt (8.146 m / 2.646); random8 43: 9.018 m / 0.082 → 9.344 m / 0.450.
 
 Nhắc lại: đây là số liệu lập kế hoạch, chưa bay. `d_safe` phải được kiểm tra lại sau O3b (Task 9 Step 3).
+
+## Kiểm chứng trong ArduPilot SITL (Task 9 Step 2)
+Nhãn: ArduPilot SITL, không phải bay thật. Kiểu bám `waypoint` (không `v` nào của `carrot` đạt, xem `O3_RESULTS.md`).
+
+**Chọn seed (cách A, chủ dự án quyết định 2026-12-04).** Quy tắc trong kế hoạch tham chiếu `results.csv` của O1/O2, nhưng hai study đó chỉ có
+kịch bản `baseline`. Vì vậy chạy thêm study lập kế hoạch cho đúng hai kịch bản (3 thuật toán, d_safe 0,45, λ 10, seed 20–49):
+`python3 scripts/multi_seed_study.py --worlds random8 --scenario <S> --algorithms standard enhanced enhanced_clearance --seeds 20-49 --d-safe 0.45 --lam 10 --output-root runs --label O2_check_<S>`
+→ `runs/stats_20261204T023118Z_O2_check_cylinders_avoidance`, `runs/stats_20261204T023210Z_O2_check_multi_obstacle`.
+
+| kịch bản | khả thi standard | enhanced | enhanced_clearance | ba seed nhỏ nhất ≥ 20 cả ba khả thi |
+|---|---|---|---|---|
+| cylinders_avoidance | 7/30 | 29/30 | 30/30 | 26, 29, 30 |
+| multi_obstacle | 26/30 | 26/30 | 30/30 | 20, 21, 22 |
+
+(Thăm dò, lập kế hoạch: ở cylinders_avoidance trung vị `min_slack_m` Enhanced 0.208 → Clr 0.450 m trên 29 seed cùng khả thi, p=3.7e-09; độ dài 16.039 → 16.536 m.
+Ở multi_obstacle slack 0.153 → 0.192 m, p=2.7e-05; độ dài 11.047 → 11.208 m, p=0.82. Xem `report.md` của hai thư mục.)
+
+**Bay.** Lệnh (mỗi kịch bản một `--output-root` mới):
+`python scripts/research_benchmark.py demo --mode ardupilot --headless --world random8 --scenario <S> --algorithms all --d-safe 0.45 --clearance-weight 10 --follow waypoint --seeds 42 <3 seed> --output-root runs/ardupilot_O2check_<UTC>_<S>`
+→ `runs/ardupilot_O2check_20261204T023400Z_cylinders_avoidance`, `runs/ardupilot_O2check_20261204T024343Z_multi_obstacle` (24 chuyến; preflight PASS ở cả hai).
+Đo: `docs/optimization/data/tracking_O2_check_flights.csv`; phân loại lỗi: `docs/optimization/data/O2_check_failure_classification.txt`.
+
+**Kết quả: 24/24 chuyến FAILED**, cùng lỗi nguyên văn `RuntimeError: Measured vehicle envelope intersects obstacle AABB/bounds`, đều trong trạng thái `follow`.
+Nguyên nhân theo phân loại (điểm telemetry cuối trước khi hủy): **không chuyến nào chạm vật cản phồng theo `radius`**; 20 chuyến ở sát **trần biên
+lập kế hoạch z = 3,2 m** (cách < 0,01 m, đang đi lên) và 4 chuyến sát **biên ngang** (x = 9,15 m hoặc y = 7,15 m, cách < 0,02 m). 23/24 đường PSO
+đã bay có 1–5 waypoint nằm **đúng ở z = 3,2 m** (hạt bị kẹp vào biên khi jitter 3,0 m), nên xe vượt biên vài mm là cổng an toàn hủy chuyến.
+Cổng hoạt động đúng như thiết kế; không nới ngưỡng. Biên `[-9.15,-7.15,1.8]–[9.15,7.15,3.2]` của manifest là biên tâm xe, không phải tường.
+
+| kịch bản | seed | thuật toán | k/c vật cản nhỏ nhất (m) | strict (≥ 0,85) | cross_track_max (m) |
+|---|---|---|---|---|---|
+| cylinders_avoidance | 42 | standard | 1.003 | True | 0.351 |
+| cylinders_avoidance | 42 | enhanced | **0.739** | **False** | 0.508 |
+| cylinders_avoidance | 42 | enhanced_clearance | 0.868 | True | 0.474 |
+| cylinders_avoidance | 26 | standard | 1.038 | True | 0.423 |
+| cylinders_avoidance | 26 | enhanced | 1.220 | True | 0.379 |
+| cylinders_avoidance | 26 | enhanced_clearance | 0.881 | True | 0.867 |
+| cylinders_avoidance | 29 | standard | 1.099 | True | 0.274 |
+| cylinders_avoidance | 29 | enhanced | **0.783** | **False** | 0.868 |
+| cylinders_avoidance | 29 | enhanced_clearance | 0.888 | True | 0.414 |
+| cylinders_avoidance | 30 | standard | 1.201 | True | 0.450 |
+| cylinders_avoidance | 30 | enhanced | 1.192 | True | 0.451 |
+| cylinders_avoidance | 30 | enhanced_clearance | 1.307 | True | 0.460 |
+| multi_obstacle | 42 | standard | 1.271 | True | 0.432 |
+| multi_obstacle | 42 | enhanced | 1.196 | True | 0.400 |
+| multi_obstacle | 42 | enhanced_clearance | 1.277 | True | 0.302 |
+| multi_obstacle | 20 | standard | 1.277 | True | 0.336 |
+| multi_obstacle | 20 | enhanced | 1.276 | True | 0.105 |
+| multi_obstacle | 20 | enhanced_clearance | 1.276 | True | 0.229 |
+| multi_obstacle | 21 | standard | 1.234 | True | 0.233 |
+| multi_obstacle | 21 | enhanced | 1.272 | True | 0.373 |
+| multi_obstacle | 21 | enhanced_clearance | 1.275 | True | 0.164 |
+| multi_obstacle | 22 | standard | 1.277 | True | 0.226 |
+| multi_obstacle | 22 | enhanced | 1.190 | True | 0.149 |
+| multi_obstacle | 22 | enhanced_clearance | 1.243 | True | 0.155 |
+
+Nêu thẳng: số đo chỉ tính **đến lúc hủy** (chuyến chưa hết đường), nên không phải kết quả trọn chuyến.
+Trong phần đã bay: 2 chuyến **Enhanced** ở cylinders_avoidance vào vùng đệm 0,85 m (0.739 m, 0.783 m); **không chuyến `enhanced_clearance` nào** vào
+vùng đệm (nhỏ nhất 0.868 m); Standard không chuyến nào. Lệch ngang ở cylinders_avoidance lên tới 0.87 m (Enhanced seed 29, Clr seed 26), **vượt d_safe 0,45 m**.
+**O2 chưa được kiểm chứng trọn chuyến trong SITL** cho hai kịch bản này: muốn bay hết đường cần chủ dự án quyết định về biên (ví dụ đường PSO không
+nằm trên biên, hoặc biên bay của worker khác biên lập kế hoạch) — việc này đổi ngưỡng/thiết kế nên không tự làm.

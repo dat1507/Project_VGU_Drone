@@ -101,6 +101,16 @@ Planning and ENU routes are independent of the flight executor. Future CubeBlack
 
 ArduPilot (MAVLink) SITL execution now exists as `--mode ardupilot` (branch `feature/mavlink-flight-layer`): owned Gazebo + standalone `arducopter`, a `pymavlink` worker in GUIDED mode, no ROS 2 in the flight path. Baseline of warehouse, obstacle and random8 passed in SITL for Standard and Enhanced PSO on 2026-12-03 ([findings](docs/ardupilot_sitl_findings.md), [Vietnamese guide](docs/ARDUPILOT_SITL_GUIDE_VI.md)). This is simulation only. `MavlinkLink.open()` refuses any non-loopback link (serial port or other host) unless the caller passes the exact string `HARDWARE_CONTROL_APPROVED`; the benchmark worker never does. No ArduPilot parameter is written, and PSO performance on a Raspberry Pi has not been measured.
 
+### Optimization study (O1–O3, branch `feature/pso-optimization`)
+
+Results: [O1 multi-seed](docs/optimization/O1_RESULTS.md), [O2 clearance](docs/optimization/O2_RESULTS.md), [O3 path quality and tracking](docs/optimization/O3_RESULTS.md). Standard and Enhanced remain unchanged (planner regression tests pass); everything below is an extension, not part of the thesis reproduction.
+
+- `scripts/multi_seed_study.py` runs the planner directly (no Gazebo) over many seeds and writes `runs/stats_<UTC>_<label>/{config.json,results.csv,report.md}` with bootstrap CIs and paired Wilcoxon tests; `--resume DIR` continues an interrupted study, `--simplify` adds certified-simplification columns. Example: `python3 scripts/multi_seed_study.py --worlds all --algorithms standard enhanced --seeds 0-49 --output-root runs --label O1`.
+- `--algorithms enhanced_clearance` (or `all` = standard + enhanced + enhanced_clearance; `both` is still the two reproduced algorithms) adds a linear penalty `clearance_weight * max(0, d_safe - clearance)`; it requires `--d-safe` and `--clearance-weight`. The configuration frozen on seeds 0–19 is `--d-safe 0.45 --clearance-weight 10`.
+- `--path simplified` selects a certified line-of-sight shortcut of the raw route (never longer, never more turns, collision-checked, clearance floor `min(original, d_safe)`). In ArduPilot SITL with `--follow waypoint` it caused an ANCHOR_DRIFT abort (warehouse) and envelope intrusion (random8), so it is not recommended with waypoint following.
+- `--follow carrot --carrot-speed V --carrot-lead L` (ArduPilot only) slides the target along the certified polyline instead of jumping between waypoints. No speed met the pre-declared rule, so `--follow waypoint` stays the default.
+- `scripts/tracking_metrics.py RUN_DIR... --csv OUT.csv` computes completion time, speed, acceleration, stops and true-obstacle distance from existing SITL `telemetry.csv`.
+
 Primary references: [SDFormat pose semantics](https://sdformat.org/tutorials/specification/pose_frame_semantics/1.7/), [PX4 ROS 2 Offboard](https://docs.px4.io/main/en/ros2/offboard_control), [PX4 DDS and message matching](https://docs.px4.io/main/en/middleware/uxrce_dds), [PX4 companion computers](https://docs.px4.io/v1.15/en/companion_computer/index).
 
 ## Version control
