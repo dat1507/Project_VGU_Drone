@@ -247,6 +247,9 @@ def parser():
             cmd.add_argument('--ardupilot-root',type=Path,default=Path(os.environ.get('PSO_ARDUPILOT_ROOT',str(Path.home()/'ardupilot'))))
             cmd.add_argument('--ardupilot-gazebo-root',type=Path,default=Path(os.environ.get('PSO_ARDUPILOT_GAZEBO_ROOT',str(Path.home()/'ardupilot_gazebo'))))
             cmd.add_argument('--ardupilot-timeout',type=float,default=180.,help='ArduPilot SITL flight deadline, seconds (SITL only; not real-flight evidence)')
+            cmd.add_argument('--follow',choices=['waypoint','carrot'],default='waypoint',help='ArduPilot route following: one target per waypoint, or a carrot sliding along the certified polyline (O3b)')
+            cmd.add_argument('--carrot-speed',type=float,default=1.0,help='Carrot speed along the route, m/s (--follow carrot)')
+            cmd.add_argument('--carrot-lead',type=float,default=1.5,help='Maximum carrot lead ahead of the vehicle projection, m (--follow carrot)')
     return p
 
 
@@ -284,6 +287,9 @@ def main(argv=None):
     for key in ('preview_seconds','final_hold','hold'):
         value=getattr(args,key,0.)
         if not math.isfinite(value) or value<0:cli.error(f'--{key.replace("_","-")} requires finite nonnegative seconds')
+    for key in ('carrot_speed','carrot_lead'):
+        value=getattr(args,key,1.)
+        if not math.isfinite(value) or value<=0:cli.error(f'--{key.replace("_","-")} requires finite positive value')
     for key in ('speed','fps'):
         value=getattr(args,key,1.)
         if not math.isfinite(value) or value<=0:cli.error(f'--{key} requires finite positive value')

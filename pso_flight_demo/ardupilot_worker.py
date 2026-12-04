@@ -5,6 +5,12 @@ and thresholds (arrival 0.18 m estimator + 0.30 m world, stale telemetry 1.5 s,
 ground truth 1.0 s in flight / 0.3 s at readiness, readiness 45 s, stall 20 s,
 landing 40 s) and its output files. Every mode/arm/takeoff/land command is sent
 once and never retried. A SITL success is not evidence of real-flight readiness.
+
+``config['follow']``: ``waypoint`` (default; one target per route vertex) or
+``carrot`` (O3b): after reaching route[0] a CarrotTarget slides along the same
+certified polyline at ``carrot_speed_mps`` with lead ``carrot_lead_m``; no
+per-vertex arrival gate; hover when the carrot has finished and the unchanged
+goal arrival gate holds; the stall gate watches carrot progress (>= 0.03 m in 20 s).
 """
 import csv
 from datetime import datetime, timezone
@@ -16,6 +22,7 @@ import time
 
 import numpy as np
 
+from .carrot import CarrotTarget
 from .ardupilot_safety import MAV_STATE_STANDBY, AnchorMonitor, ekf_ok, readiness
 from .frames import enu_to_ned, ned_to_enu
 from .geometry import AABB, FlightEnvironment
@@ -66,6 +73,11 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
     sent_at = {}; land_sent = False; land_confirmed = False
     previous_point = None; recorded = {}
     track_file = (out / 'measured_track.jsonl').open('a'); track_at = -math.inf
+    follow = config.get('follow', 'waypoint')
+    if follow not in ('waypoint', 'carrot'):
+        raise ValueError(f'Unknown follow mode {follow!r}')
+    carrot_speed = float(config.get('carrot_speed_mps', 1.0)); carrot_lead = float(config.get('carrot_lead_m', 1.5))
+    carrot = None; carrot_sim = None; carrot_best = -math.inf
 
     def status_snapshot(now, **extra):
         payload = dict(state=state, utc=datetime.now(timezone.utc).isoformat(), wall_s=now - started,
@@ -146,7 +158,12 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
             actual_enu = ned_to_enu(ekf - anchor.offset_ned)
             airborne = bool(truth_point[2] - ground_z >= AIRBORNE_RISE_M)
             takeoff_observed = takeoff_observed or (armed and airborne)
-            target_enu = route[min(index, len(route) - 1)]
+            carrot_active = carrot is not None and state == 'follow'
+            if carrot_active:
+                target_enu = carrot.update(actual_enu, t['sim'] - carrot_sim); carrot_sim = t['sim']
+                index = carrot.next_index
+            else:
+                target_enu = route[min(index, len(route) - 1)]
             distance = float(np.linalg.norm(actual_enu - target_enu))
             if now - track_at > .3:
                 track_file.write(json.dumps(dict(point=actual_enu.tolist(), source='ardupilot_local_position_anchored_enu',
@@ -160,7 +177,8 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
                                 x_enu_m=float(truth_point[0]), y_enu_m=float(truth_point[1]), z_enu_m=float(truth_point[2]),
                                 estimator_x=float(actual_enu[0]), estimator_y=float(actual_enu[1]),
                                 estimator_z=float(actual_enu[2]), target_x=float(target_enu[0]),
-                                target_y=float(target_enu[1]), target_z=float(target_enu[2]), target_error_m=distance))
+                                target_y=float(target_enu[1]), target_z=float(target_enu[2]), target_error_m=distance,
+                                carrot_s_m=float(carrot.progress_m) if carrot_active else -1.0))
 
             if state == 'mode':
                 ack = link.ack(MAV_CMD_DO_SET_MODE, sent_at[(MAV_CMD_DO_SET_MODE, GUIDED)])
@@ -187,11 +205,20 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
                     raise RuntimeError(f'ArduPilot left GUIDED (custom_mode {hb.custom_mode})')
                 if now - flight_started > config['timeout']:
                     raise TimeoutError('Flight deadline exceeded')
-                if distance < best - .03:
-                    best = distance; progress_at = now
-                if now - progress_at > STALL_S:
-                    raise TimeoutError('Vehicle stalled approaching waypoint')
-                arrived = distance < ARRIVAL_ESTIMATOR_M and float(np.linalg.norm(truth_point - target_enu)) < ARRIVAL_WORLD_M
+                if carrot_active:
+                    if carrot.progress_m > carrot_best + .03:
+                        carrot_best = carrot.progress_m; progress_at = now
+                    if now - progress_at > STALL_S:
+                        raise TimeoutError('Vehicle stalled: carrot progress below 0.03 m in 20 s')
+                    goal = route[-1]
+                    arrived = (carrot.finished and float(np.linalg.norm(actual_enu - goal)) < ARRIVAL_ESTIMATOR_M
+                               and float(np.linalg.norm(truth_point - goal)) < ARRIVAL_WORLD_M)
+                else:
+                    if distance < best - .03:
+                        best = distance; progress_at = now
+                    if now - progress_at > STALL_S:
+                        raise TimeoutError('Vehicle stalled approaching waypoint')
+                    arrived = distance < ARRIVAL_ESTIMATOR_M and float(np.linalg.norm(truth_point - target_enu)) < ARRIVAL_WORLD_M
                 if state == 'takeoff':
                     ack = link.ack(MAV_CMD_NAV_TAKEOFF, sent_at[MAV_CMD_NAV_TAKEOFF])
                     if ack not in (None, MAV_RESULT_ACCEPTED, MAV_RESULT_IN_PROGRESS):
@@ -205,10 +232,17 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
                     print(f'WAYPOINT_ARRIVED {index}/{len(route) - 1} error={arrivals[-1]["world_error_m"]:.3f} m', flush=True)
                     if index == len(route) - 1:
                         state = 'hover'; hold_since = t['sim']; route_completed = True
+                    elif follow == 'carrot':
+                        carrot = CarrotTarget(route, carrot_speed, carrot_lead); carrot_sim = t['sim']
+                        carrot_best = carrot.progress_m; index = carrot.next_index; progress_at = now; state = 'follow'
                     else:
                         index += 1; best = math.inf; progress_at = now; state = 'follow'
                 if state in ('follow', 'hover'):
-                    link.send_position_ned(anchor.offset_ned + enu_to_ned(route[min(index, len(route) - 1)]))
+                    if carrot is not None and state == 'follow':
+                        command_enu = carrot.point_at(carrot.progress_m)
+                    else:
+                        command_enu = route[min(index, len(route) - 1)]
+                    link.send_position_ned(anchor.offset_ned + enu_to_ned(command_enu))
                 if state == 'hover' and t['sim'] - hold_since > HOVER_SIM_S:
                     send_mode(LAND, now); state = 'landing'; state_wall = now
             elif state == 'landing':
@@ -247,7 +281,9 @@ def execute(config, link, truth, clock=time.monotonic, sleep=time.sleep):
                       measured_samples=len(records), commands=list(link.commands),
                       acknowledgements=list(link.acknowledgements), events=events, waypoint_arrivals=arrivals,
                       takeoff_observed=takeoff_observed, statustexts=link.statustexts(20),
-                      stream_requests=list(link.stream_requests))
+                      stream_requests=list(link.stream_requests), follow=follow,
+                      carrot_speed_mps=carrot_speed if follow == 'carrot' else None,
+                      carrot_lead_m=carrot_lead if follow == 'carrot' else None)
         if records:
             with (out / 'telemetry.csv').open('w') as f:
                 writer = csv.DictWriter(f, fieldnames=list(records[0])); writer.writeheader(); writer.writerows(records)

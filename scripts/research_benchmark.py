@@ -27,7 +27,8 @@ def load_manifest(path=MANIFEST):
     return data
 
 
-def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True,d_safe=None,clearance_weight=None,path=None):
+def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True,d_safe=None,clearance_weight=None,path=None,
+         follow=None,carrot_speed=None,carrot_lead=None):
     budget=scenario.get('planning_budget',data['planning_budget']);safety=world['safety']
     command=[sys.executable,'-m','pso_flight_demo','plan' if mode=='plan' else 'demo',
         '--world',str(ROOT/world['sdf']),'--start',*map(str,scenario['start']),'--goal',*map(str,scenario['goal']),
@@ -44,7 +45,11 @@ def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True,d_safe=Non
         command+=['--mode',mode,'--gui' if gui else '--headless','--screenshots','--show-paths','both',
             '--show-waypoints','--waypoint-indices','--show-actual-track','--preview-seconds','3','--final-hold','2']
         if mode=='replay':command+=['--show-variants','--speed','4','--hold','0']
-        elif mode=='ardupilot':command+=['--ardupilot-timeout','180']
+        elif mode=='ardupilot':
+            command+=['--ardupilot-timeout','180']
+            if follow is not None:command+=['--follow',follow]
+            if carrot_speed is not None:command+=['--carrot-speed',str(carrot_speed)]
+            if carrot_lead is not None:command+=['--carrot-lead',str(carrot_lead)]
         else:command+=['--px4-timeout','180']
     return command
 
@@ -107,6 +112,8 @@ def main():
                         help='both = standard + enhanced; all adds enhanced_clearance (extension, not thesis reproduction)')
     parser.add_argument('--d-safe',type=float);parser.add_argument('--clearance-weight',type=float)
     parser.add_argument('--path',choices=['raw','smoothed','auto','simplified'],default=None,help='Default: the scenario path')
+    parser.add_argument('--follow',choices=['waypoint','carrot'],default=None,help='ArduPilot only; default: worker default (waypoint)')
+    parser.add_argument('--carrot-speed',type=float);parser.add_argument('--carrot-lead',type=float)
     parser.add_argument('--seeds',nargs='+',type=int,default=None,help='plan: default 42; demo: default the scenario seed')
     parser.add_argument('--random8-extra-seeds',nargs='*',type=int,default=[])
     parser.add_argument('--output-root',type=Path)
@@ -152,7 +159,8 @@ def main():
                     tag=f'{prefix}_{world["id"]}_{name}_{algorithm}_seed{seed}'
                     mode='plan' if args.action=='plan' else args.mode
                     record=execute(lambda out:argv(data,world,scenario,algorithm,mode,out,seed,not args.headless,
-                                                   args.d_safe,args.clearance_weight,args.path),root,tag,
+                                                   args.d_safe,args.clearance_weight,args.path,
+                                                   args.follow,args.carrot_speed,args.carrot_lead),root,tag,
                         dict(world=world['id'],scenario=name,algorithms=algorithm,seed=seed,mode=mode,connectivity=str(check_file)))
                     records.append(record);index.write_text(json.dumps(records,indent=2)+'\n')
     return 0 if all(r.get('status') not in ('FAIL','NO_ROUTE_ESTABLISHED','BLOCKED_COLLISION') for r in records) else 2

@@ -21,6 +21,12 @@ SPAWN_HEIGHT_M = .24
 SITL_LISTEN_TIMEOUT_S = 30.
 
 
+def follow_config(args):
+    """Worker route-following settings; absent CLI attributes keep the waypoint default."""
+    return dict(follow=getattr(args, 'follow', 'waypoint'), carrot_speed_mps=float(getattr(args, 'carrot_speed', 1.0)),
+                carrot_lead_m=float(getattr(args, 'carrot_lead', 1.5)))
+
+
 def execute(args, world, environment, route, output, routes=None):
     output = Path(output).resolve(); output.mkdir(parents=True, exist_ok=False)
     if args.allow_collisions:
@@ -39,7 +45,8 @@ def execute(args, world, environment, route, output, routes=None):
     config = dict(algorithm=route['algorithm'], route=route['selected_waypoints'], world=world.name, model=MODEL,
                   link=link, timeout=args.ardupilot_timeout, output=str(output), floor_z=world.floor_z,
                   bounds=route['bounds'], radius=args.radius, margin=args.margin,
-                  obstacles=[dict(name=b.name, lower=b.lower, upper=b.upper) for b in world.boxes])
+                  obstacles=[dict(name=b.name, lower=b.lower, upper=b.upper) for b in world.boxes],
+                  **follow_config(args))
     write_json(output / 'flight_config.json', config)
     from .path_overlay import preview, view_points
     references = routes or [route]

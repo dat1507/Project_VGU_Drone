@@ -258,5 +258,122 @@ class ArduPilotWorkerTests(unittest.TestCase):
         self.assertNotIn((176, 9), self.command_list(link))
 
 
+
+def polyline_distance(route, point):
+    route = np.asarray(route, float)
+    a, d = route[:-1], np.diff(route, axis=0)
+    t = np.clip(((point - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-300), 0, 1)
+    return float(np.linalg.norm(a + t[:, None] * d - point, axis=1).min())
+
+
+def polyline_arc(route, point):
+    """Arc length of the closest point on the polyline (global search; ROUTE has no hairpin)."""
+    route = np.asarray(route, float)
+    a, d = route[:-1], np.diff(route, axis=0)
+    lengths = np.linalg.norm(d, axis=1)
+    t = np.clip(((point - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-300), 0, 1)
+    i = int(np.argmin(np.linalg.norm(a + t[:, None] * d - point, axis=1)))
+    return float(np.r_[0, np.cumsum(lengths)][i] + t[i] * lengths[i])
+
+
+class CarrotWorkerTests(unittest.TestCase):
+    """follow='carrot' (O3b). Existing waypoint cases above are unchanged."""
+
+    def fly(self, follow, speed=1.0, lead=1.5, timeout=120, **vehicle):
+        conn = FakeConnection()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name)
+        sim = self.sim = FakeVehicle(conn, **vehicle)
+        link = MavlinkLink(conn, clock=sim.clock)
+        cfg = config(out)
+        cfg.update(timeout=timeout)
+        if follow is not None:
+            cfg.update(follow=follow, carrot_speed_mps=speed, carrot_lead_m=lead)
+        result = worker.execute(cfg, link, sim.truth, clock=sim.clock, sleep=sim.step)
+        self.out = out
+        return result, conn, link
+
+    def telemetry(self):
+        lines = (self.out / "telemetry.csv").read_text().splitlines()
+        header = lines[0].split(",")
+        return header, [dict(zip(header, line.split(","))) for line in lines[1:]], lines
+
+    def test_carrot_flies_route_with_targets_on_polyline(self):
+        result, conn, link = self.fly("carrot", speed=1.0)
+        self.assertTrue(result["success"], result["error"])
+        self.assertEqual(result["follow"], "carrot")
+        self.assertEqual(result["carrot_speed_mps"], 1.0)
+        self.assertEqual(result["carrot_lead_m"], 1.5)
+        self.assertEqual(self.command_list(link), [(176, 4), (400, None), (22, None), (176, 9)])
+        self.assertEqual([a["index"] for a in result["waypoint_arrivals"]], [0, 2])
+        targets = conn.sent_named("set_position_target_local_ned_send")
+        self.assertTrue(targets)
+        points = [ned_to_enu(np.array([m["x"], m["y"], m["z"]]) - EKF_BIAS_NED) for m in targets]
+        for p in points:
+            self.assertLessEqual(polyline_distance(ROUTE, p), 1e-6)
+        for (m0, p0), (m1, p1) in zip(zip(targets, points), zip(targets[1:], points[1:])):
+            dt = (m1["time_boot_ms"] - m0["time_boot_ms"]) / 1000.0
+            self.assertLessEqual(float(np.linalg.norm(p1 - p0)), 1.0 * dt + 1e-6)
+        header, rows, _ = self.telemetry()
+        follow = [r for r in rows if r["state"] == "follow"]
+        self.assertTrue(follow)
+        self.assertTrue(all(float(r["carrot_s_m"]) >= 0 for r in follow))
+        self.assertTrue(all(float(r["carrot_s_m"]) == -1.0 for r in rows if r["state"] != "follow"))
+
+    def test_slow_vehicle_fails_on_gate_without_runaway(self):
+        # Vehicle (0.05 m/s) far slower than the carrot (1.0 m/s); 60 s flight deadline.
+        result, conn, link = self._slow()
+        self.assertFalse(result["success"])
+        self.assertTrue("Flight deadline exceeded" in result["error"] or "stalled" in result["error"], result["error"])
+        self.assertEqual(self.command_list(link).count((176, 9)), 1)
+        _, rows, _ = self.telemetry()
+        follow = [r for r in rows if r["state"] == "follow"]
+        self.assertTrue(follow)
+        for r in follow:
+            arc = polyline_arc(ROUTE, np.array([float(r[k]) for k in ("estimator_x", "estimator_y", "estimator_z")]))
+            self.assertLessEqual(float(r["carrot_s_m"]), arc + 1.5 + 1.0 * 0.025 + 1e-6)
+
+    def _slow(self):
+        conn = FakeConnection()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name)
+        sim = self.sim = FakeVehicle(conn, speed=0.05)
+        link = MavlinkLink(conn, clock=sim.clock)
+        cfg = config(out)
+        cfg.update(timeout=60, follow="carrot", carrot_speed_mps=1.0, carrot_lead_m=1.5)
+        result = worker.execute(cfg, link, sim.truth, clock=sim.clock, sleep=sim.step)
+        self.out = out
+        return result, conn, link
+
+    def test_waypoint_follow_unchanged(self):
+        result, conn, link = self.fly("waypoint")
+        self.assertTrue(result["success"], result["error"])
+        self.assertEqual(result["follow"], "waypoint")
+        self.assertEqual(self.command_list(link), [(176, 4), (400, None), (22, None), (176, 9)])
+        self.assertEqual([a["index"] for a in result["waypoint_arrivals"]], [0, 1, 2])
+        targets = conn.sent_named("set_position_target_local_ned_send")
+        sent = {tuple(np.round(ned_to_enu(np.array([m["x"], m["y"], m["z"]]) - EKF_BIAS_NED), 9)) for m in targets}
+        self.assertEqual(sent, {tuple(np.round(p, 9)) for p in np.array(ROUTE)[1:]})
+
+    def test_missing_follow_key_is_waypoint(self):
+        result, conn, link = self.fly(None)
+        self.assertTrue(result["success"], result["error"])
+        self.assertEqual(result["follow"], "waypoint")
+        self.assertEqual([a["index"] for a in result["waypoint_arrivals"]], [0, 1, 2])
+
+    def test_telemetry_columns_identical_on_every_row(self):
+        for follow in ("waypoint", "carrot"):
+            result, conn, link = self.fly(follow)
+            self.assertTrue(result["success"], result["error"])
+            header, rows, lines = self.telemetry()
+            self.assertIn("carrot_s_m", header)
+            self.assertTrue(all(len(line.split(",")) == len(header) for line in lines[1:]))
+
+    def command_list(self, link):
+        return [(c["command"], c["params"][1] if c["command"] == 176 else None) for c in link.commands]
+
+
 if __name__ == "__main__":
     unittest.main()
