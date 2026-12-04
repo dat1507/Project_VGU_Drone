@@ -154,3 +154,38 @@ Với đường rút gọn + waypoint, độ lệch ngang ở random8 vượt `d
 (Enhanced seed 29) và **0.867 m** (`enhanced_clearance` seed 26), vượt `d_safe` 0,45 m (nguồn `docs/optimization/data/tracking_O2_check_flights.csv`,
 `runs/ardupilot_O2check_20261204T023400Z_cylinders_avoidance`). Vì vậy `d_safe` **không phải chặn trên của sai số bám**: nó là khoảng hở
 mong muốn khi lập kế hoạch, không bảo đảm xe thật/SITL ở trong `d_safe` quanh đường.
+
+## Đường rút gọn + carrot (chủ dự án yêu cầu 2026-12-04; tổ hợp chưa đo trước đây)
+
+ArduPilot SITL, không phải bay thật. Baseline, seed manifest (warehouse/obstacle 42, random8 43), `--algorithms both`, mỗi lần một `--output-root` mới:
+`python scripts/research_benchmark.py demo --mode ardupilot --headless --world W --scenario baseline --algorithms both --path simplified --follow carrot --carrot-speed V --d-safe 0.45 --clearance-weight 10 --output-root runs/ardupilot_O3c_<UTC>_simplified_carrot<V>_<W>`
+→ `runs/ardupilot_O3c_20261204T090515Z_simplified_carrot1.0_warehouse`, `..._20261204T090718Z_simplified_carrot2.0_warehouse`,
+`..._20261204T090912Z_simplified_carrot1.0_obstacle`, `..._20261204T091057Z_simplified_carrot2.0_obstacle`,
+`..._20261204T091237Z_simplified_carrot1.0_random8`, `..._20261204T091424Z_simplified_carrot2.0_random8`.
+Kiểm tra: cả 12 `<thuật toán>.json` có `selected_path = simplified`, `simplification.d_floor_m = 0.45`; `flight_config.json` có `follow = carrot` và
+`carrot_speed_mps` đúng v. Đường rút gọn **trùng hệt** đường đã bay ở Step 1b (d_floor 0): warehouse/obstacle 17 → 2 điểm, random8 5 → 3 điểm
+(so `simplified_waypoints`), nên khác biệt dưới đây chỉ do kiểu bám.
+
+Đo: `docs/optimization/data/tracking_O3c_simplified_carrot.csv`. So với: raw + waypoint (bước quét v, `docs/optimization/data/tracking_O3b_sweep.csv`,
+các dòng `waypoint`) và simplified + waypoint (Step 1b, `docs/optimization/data/tracking_O3a_simplified_flight.csv`), cùng world/thuật toán/seed.
+Mỗi tổ hợp bay một lần.
+
+| world | thuật toán | v | kết quả | hoàn thành (s): mới / raw+wp / simp+wp | cross_track_max (m): mới / raw+wp / simp+wp | a max (m/s²): mới / raw+wp / simp+wp | k/c vật cản nhỏ nhất (m): mới / raw+wp / simp+wp | strict: mới / raw+wp / simp+wp |
+|---|---|---|---|---|---|---|---|---|
+| warehouse | standard | 1.0 | LANDED_AFTER_ROUTE | 15.50 / 24.59 / FAILED | 0.106 / 0.190 / 0.108 | 1.33 / 3.09 / 3.49 | 1.419 / 1.241 / 1.568 | True / True / True |
+| warehouse | standard | 2.0 | LANDED_AFTER_ROUTE | 10.73 / 24.59 / FAILED | 0.126 / 0.190 / 0.108 | 2.31 / 3.09 / 3.49 | 1.427 / 1.241 / 1.568 | True / True / True |
+| warehouse | enhanced | 1.0 | LANDED_AFTER_ROUTE | 15.50 / 24.91 / FAILED | 0.117 / 0.119 / 0.122 | 1.35 / 3.02 / 3.55 | 1.419 / 1.348 / 1.420 | True / True / True |
+| warehouse | enhanced | 2.0 | LANDED_AFTER_ROUTE | 10.69 / 24.91 / FAILED | 0.113 / 0.119 / 0.122 | 2.32 / 3.02 / 3.55 | 1.427 / 1.348 / 1.420 | True / True / True |
+| obstacle | standard | 1.0 | LANDED_AFTER_ROUTE | 9.11 / 20.60 / 3.39 | 0.109 / 0.124 / 0.098 | 1.32 / 1.99 / 4.03 | 3.600 / 3.530 / 3.594 | True / True / True |
+| obstacle | standard | 2.0 | LANDED_AFTER_ROUTE | 6.41 / 20.60 / 3.39 | 0.117 / 0.124 / 0.098 | 2.30 / 1.99 / 4.03 | 3.601 / 3.530 / 3.594 | True / True / True |
+| obstacle | enhanced | 1.0 | LANDED_AFTER_ROUTE | 9.09 / 19.09 / 3.30 | 0.112 / 0.153 / 0.111 | 1.36 / 2.15 / 3.96 | 3.598 / 3.487 / 3.595 | True / True / True |
+| obstacle | enhanced | 2.0 | LANDED_AFTER_ROUTE | 6.41 / 19.09 / 3.30 | 0.121 / 0.153 / 0.111 | 2.30 / 2.15 / 3.96 | 3.597 / 3.487 / 3.595 | True / True / True |
+| random8 | standard | 1.0 | LANDED_AFTER_ROUTE | 10.20 / 7.62 / 5.18 | 0.137 / 0.269 / 0.639 | 1.46 / 4.00 / 4.06 | 0.919 / 0.916 / 0.861 | True / True / True |
+| random8 | standard | 2.0 | LANDED_AFTER_ROUTE | 7.00 / 7.62 / 5.18 | 0.197 / 0.269 / 0.639 | 2.32 / 4.00 / 4.06 | 0.907 / 0.916 / 0.861 | True / True / True |
+| random8 | enhanced | 1.0 | LANDED_AFTER_ROUTE | 10.10 / 8.00 / 5.19 | 0.116 / 0.138 / 0.487 | 1.37 / 4.08 / 4.11 | 0.912 / 0.911 / 0.835 | True / True / False |
+| random8 | enhanced | 2.0 | LANDED_AFTER_ROUTE | 7.11 / 8.00 / 5.19 | 0.163 / 0.138 / 0.487 | 2.25 / 4.08 / 4.11 | 0.902 / 0.911 / 0.835 | True / True / False |
+
+**12/12 chuyến LANDED_AFTER_ROUTE, không lỗi, `strict = True` ở cả 12.** So với simplified + waypoint: warehouse không còn ANCHOR_DRIFT;
+lệch ngang ở random8 giảm từ 0.639/0.487 m xuống 0.116–0.197 m (dưới `d_safe` 0,45); `enhanced` random8 không còn vào vùng đệm (0.835 → 0.901–0.912 m);
+a max 1.33–2.32 m/s² thay vì 3.49–4.11. Ở obstacle/random8 chậm hơn simplified + waypoint (vận tốc bị giới hạn bởi v), warehouse/obstacle
+nhanh hơn raw + waypoint. Chỉ là số đo một lần mỗi tổ hợp; **không đổi mặc định** `--path auto` / `--follow waypoint` của dự án.
