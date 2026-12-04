@@ -27,6 +27,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from pso_flight_demo.geometry import inset_environment  # noqa: E402
 from pso_flight_demo.path_metrics import summarize  # noqa: E402
 from pso_flight_demo.path_simplify import simplify_path  # noqa: E402
 from pso_flight_demo.planner import PlannerConfig, run  # noqa: E402
@@ -87,6 +88,8 @@ def build_identity(args, data, manifest_bytes):
                     manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest())
     if args.simplify:
         identity['simplify'] = True
+    if args.bounds_inset:
+        identity['bounds_inset'] = args.bounds_inset  # absent when 0: older studies stay resumable
     return identity, worlds
 
 
@@ -278,6 +281,8 @@ def main(argv=None):
     parser.add_argument('--iterations', type=int)
     parser.add_argument('--max-runs', type=int)
     parser.add_argument('--resume', type=Path)
+    parser.add_argument('--bounds-inset', type=float, default=0.0, metavar='M',
+                        help='Plan (and judge feasibility) inside scenario bounds shrunk by M m per side')
     parser.add_argument('--simplify', action='store_true',
                         help='Also certify-simplify each raw route (O3a); d_floor = --d-safe if given, else 0')
     args = parser.parse_args(argv)
@@ -324,8 +329,9 @@ def main(argv=None):
             scenario = world['scenarios'][args.scenario]
             loaded = load_sdf(ROOT / world['sdf'])
             safety = world['safety']
-            env = loaded.environment(scenario['start'], scenario['goal'], safety['radius_m'],
-                                     safety['margin_m'], scenario.get('bounds'))
+            env = inset_environment(loaded.environment(scenario['start'], scenario['goal'], safety['radius_m'],
+                                                       safety['margin_m'], scenario.get('bounds')),
+                                    identity.get('bounds_inset', 0.0))
             budget = identity['budgets'][world['id']]
             for seed in identity['seeds']:
                 for name in identity['algorithms']:

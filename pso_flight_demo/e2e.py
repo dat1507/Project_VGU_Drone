@@ -16,7 +16,7 @@ import subprocess
 import time
 import uuid
 import numpy as np
-from .geometry import FlightEnvironment, vector
+from .geometry import FlightEnvironment, inset_environment, vector
 from .path_simplify import simplify_path
 from .planner import PlannerConfig, run, spline_polyline
 from .sdf_world import load_sdf
@@ -74,7 +74,9 @@ def plan(args,out):
     start,goal=vector(args.start),vector(args.goal)
     if np.linalg.norm(goal-start)<1e-9:raise ValueError('Start and goal must differ')
     env=world.environment(start,goal,args.radius,args.margin,args.bounds)
-    endpoints={key:certificate([v,v],env) for key,v in [('start',start),('goal',goal)]}
+    # Planning volume: bounds shrunk by --bounds-inset (0 = env itself). Workers keep env's bounds.
+    plan_env=inset_environment(env,getattr(args,'bounds_inset',0.0))
+    endpoints={key:certificate([v,v],plan_env) for key,v in [('start',start),('goal',goal)]}
     if any(v['safety_inflated_collision'] for v in endpoints.values()) and not args.allow_collisions:
         bad=[key for key,value in endpoints.items() if value['safety_inflated_collision']]
         raise ValueError(f'{bad} intersects inflated obstacle or leaves planner bounds (radius={args.radius}, margin={args.margin})')
@@ -98,12 +100,12 @@ def plan(args,out):
     for algorithm in algorithm_names(args.algorithms):
         used=clearance_config if algorithm=='enhanced_clearance' else config
         began=time.perf_counter()
-        result=run(env,start,goal,env.lower,env.upper,PLANNER_NAMES[algorithm],args.seed,used)
+        result=run(plan_env,start,goal,plan_env.lower,plan_env.upper,PLANNER_NAMES[algorithm],args.seed,used)
         elapsed=time.perf_counter()-began
         smooth=spline_polyline(result.path)
         d_floor=getattr(args,'d_safe',None) or 0.0
-        simple=simplify_path(env,result.path,d_floor=d_floor)
-        raw_cert,smooth_cert,simple_cert=certificate(result.path,env),certificate(smooth,env),certificate(simple.path,env)
+        simple=simplify_path(plan_env,result.path,d_floor=d_floor)
+        raw_cert,smooth_cert,simple_cert=certificate(result.path,plan_env),certificate(smooth,plan_env),certificate(simple.path,plan_env)
         route=dict(algorithm=algorithm,parameters=asdict(used),seed=args.seed,
             coordinate_system='GAZEBO_WORLD_ENU',units='m',start=start.tolist(),goal=goal.tolist(),
             raw_waypoints=result.path.tolist(),smoothed_waypoints=smooth.tolist(),
@@ -113,6 +115,7 @@ def plan(args,out):
                                 d_floor_m=d_floor,method='certified greedy line-of-sight (path_simplify.py)'),
             planning_time_s=elapsed,fitness=result.fitness,fitness_evaluations=result.fitness_evaluations,
             convergence_history=result.best_history.tolist(),bounds=[env.lower.tolist(),env.upper.tolist()],
+            planning_bounds=[plan_env.lower.tolist(),plan_env.upper.tolist()],bounds_inset_m=float(getattr(args,'bounds_inset',0.0)),
             radius_m=args.radius,margin_m=args.margin,sdf_sha256=world.sha256,
             selected_path=None,feasible=False,execution=dict(mode=None,success=False,status='NOT_EXECUTED'))
         if algorithm=='enhanced_clearance':route['note']=EXTENSION_NOTE
@@ -217,6 +220,8 @@ def parser():
         cmd.add_argument('--radius',type=float,default=.6)
         cmd.add_argument('--margin',type=float,default=.25)
         cmd.add_argument('--bounds',nargs=6,type=float,metavar=('XMIN','YMIN','ZMIN','XMAX','YMAX','ZMAX'))
+        cmd.add_argument('--bounds-inset',type=float,default=0.0,metavar='M',
+                         help='Plan inside the vehicle-center bounds shrunk by M metres on every side; the flight worker keeps the original bounds (default 0 = unchanged)')
         cmd.add_argument('--resource-path',action='append',default=[],type=Path)
         cmd.add_argument('--allow-collisions',action='store_true',help='Permit unsafe output; executable only as replay')
         cmd.add_argument('--output',type=Path,help='New output directory; existing directories refused')
@@ -283,6 +288,7 @@ def main(argv=None):
             value=getattr(args,flag)
             if value is None:cli.error(f'--algorithms {args.algorithms} requires --{flag.replace("_","-")}')
             if not math.isfinite(value) or value<=0:cli.error(f'--{flag.replace("_","-")} requires a finite positive value')
+    if not math.isfinite(args.bounds_inset) or args.bounds_inset<0:cli.error('--bounds-inset requires a finite non-negative value, m')
     if args.markers:args.show_paths='both';args.show_waypoints=True
     for key in ('preview_seconds','final_hold','hold'):
         value=getattr(args,key,0.)

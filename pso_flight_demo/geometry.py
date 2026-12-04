@@ -186,6 +186,23 @@ def load_world(path):
                  floors[0], low, high, spawn[0])
 
 
+def inset_environment(env, inset):
+    """Planning copy of ``env`` with center bounds shrunk by ``inset`` metres on every side.
+
+    ``inset == 0`` returns ``env`` itself (legacy behaviour). Obstacles, radius and margin are unchanged;
+    callers keep the original ``env`` for anything handed to a flight worker.
+    """
+    inset = float(inset)
+    if not np.isfinite(inset) or inset < 0:
+        raise ValueError("bounds inset must be finite and non-negative")
+    if inset == 0:
+        return env
+    lower, upper = env.lower + inset, env.upper - inset
+    if np.any(lower >= upper):
+        raise ValueError(f"bounds inset {inset} m leaves no planning volume")
+    return FlightEnvironment(env.boxes, lower, upper, env.radius, env.margin)
+
+
 def points_box_distance(points, boxes):
     """Euclidean distance from each point to the nearest TRUE (un-inflated) AABB.
 

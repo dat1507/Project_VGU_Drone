@@ -28,7 +28,7 @@ def load_manifest(path=MANIFEST):
 
 
 def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True,d_safe=None,clearance_weight=None,path=None,
-         follow=None,carrot_speed=None,carrot_lead=None):
+         follow=None,carrot_speed=None,carrot_lead=None,bounds_inset=None):
     budget=scenario.get('planning_budget',data['planning_budget']);safety=world['safety']
     command=[sys.executable,'-m','pso_flight_demo','plan' if mode=='plan' else 'demo',
         '--world',str(ROOT/world['sdf']),'--start',*map(str,scenario['start']),'--goal',*map(str,scenario['goal']),
@@ -39,6 +39,7 @@ def argv(data,world,scenario,algorithm,mode,output,seed=None,gui=True,d_safe=Non
     if scenario.get('bounds'):command+=['--bounds',*map(str,scenario['bounds'])]
     if d_safe is not None:command+=['--d-safe',str(d_safe)]
     if clearance_weight is not None:command+=['--clearance-weight',str(clearance_weight)]
+    if bounds_inset is not None:command+=['--bounds-inset',str(bounds_inset)]
     if scenario.get('show_direct_reference'):command+=['--show-direct-reference']
     if scenario.get('camera_pose'):command+=['--camera-pose',*map(str,scenario['camera_pose'])]
     if mode!='plan':
@@ -114,6 +115,7 @@ def main():
     parser.add_argument('--path',choices=['raw','smoothed','auto','simplified'],default=None,help='Default: the scenario path')
     parser.add_argument('--follow',choices=['waypoint','carrot'],default=None,help='ArduPilot only; default: worker default (waypoint)')
     parser.add_argument('--carrot-speed',type=float);parser.add_argument('--carrot-lead',type=float)
+    parser.add_argument('--bounds-inset',type=float,metavar='M',help='Plan inside scenario bounds shrunk by M m per side; flight worker keeps manifest bounds (default: not passed = 0)')
     parser.add_argument('--seeds',nargs='+',type=int,default=None,help='plan: default 42; demo: default the scenario seed')
     parser.add_argument('--random8-extra-seeds',nargs='*',type=int,default=[])
     parser.add_argument('--output-root',type=Path)
@@ -160,7 +162,7 @@ def main():
                     mode='plan' if args.action=='plan' else args.mode
                     record=execute(lambda out:argv(data,world,scenario,algorithm,mode,out,seed,not args.headless,
                                                    args.d_safe,args.clearance_weight,args.path,
-                                                   args.follow,args.carrot_speed,args.carrot_lead),root,tag,
+                                                   args.follow,args.carrot_speed,args.carrot_lead,args.bounds_inset),root,tag,
                         dict(world=world['id'],scenario=name,algorithms=algorithm,seed=seed,mode=mode,connectivity=str(check_file)))
                     records.append(record);index.write_text(json.dumps(records,indent=2)+'\n')
     return 0 if all(r.get('status') not in ('FAIL','NO_ROUTE_ESTABLISHED','BLOCKED_COLLISION') for r in records) else 2
