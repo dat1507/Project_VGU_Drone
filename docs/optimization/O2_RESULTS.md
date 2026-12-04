@@ -180,3 +180,40 @@ e2e dừng với `FAILED: ['goal'] intersects inflated obstacle or leaves planne
 `test_bounds_inset.E2EInsetTests.test_endpoint_inside_inset_band_is_rejected`), planner gọi trực tiếp báo `Invalid bounds/endpoints`. Vì vậy bước (d)
 (chọn lại seed và bay lại) **chưa chạy** cho cả hai kịch bản; dừng để chủ dự án quyết định. `multi_obstacle` (start `(2, 6, 2.5)`, goal `(-5, 0, 2.5)`)
 nằm trong biên thu hẹp và chạy được.
+
+### (d) Chọn lại seed và bay lại `multi_obstacle` với M = 0,25 m (chủ dự án chọn: chỉ `multi_obstacle`, 2026-12-04)
+
+Study lập kế hoạch (như lần trước, thêm biên thu hẹp):
+`python3 scripts/multi_seed_study.py --worlds random8 --scenario multi_obstacle --algorithms standard enhanced enhanced_clearance --seeds 20-49 --d-safe 0.45 --lam 10 --bounds-inset 0.25 --output-root runs --label O2_inset_multi_obstacle`
+→ `runs/stats_20261204T085142Z_O2_inset_multi_obstacle`. Khả thi (trong biên thu hẹp): standard 27/30, enhanced 29/30, enhanced_clearance 30/30.
+Quy tắc cách A (ba seed nhỏ nhất ≥ 20 mà cả ba thuật toán khả thi) → **20, 21, 22**.
+
+Bay (ArduPilot SITL, không phải bay thật):
+`python scripts/research_benchmark.py demo --mode ardupilot --headless --world random8 --scenario multi_obstacle --algorithms all --follow waypoint --d-safe 0.45 --clearance-weight 10 --bounds-inset 0.25 --seeds 42 20 21 22 --output-root runs/ardupilot_O2inset_20261204T085304Z_multi_obstacle`
+Cả 12 `flight_config.json` có `bounds` = biên gốc `[-9.15, -7.15, 1.8] – [9.15, 7.15, 3.2]`; `planning_bounds` = `[-8.9, -6.9, 2.05] – [8.9, 6.9, 2.95]`.
+
+### (e) Kết quả từng chuyến
+
+Nguồn: `docs/optimization/data/tracking_O2_inset_flights.csv` (`scripts/tracking_metrics.py`). Cột "cũ" = chuyến cùng seed/thuật toán không thu hẹp biên
+(`docs/optimization/data/tracking_O2_check_flights.csv`, tất cả FAILED ở biên). `strict` = k/c vật cản nhỏ nhất ≥ 0,85 m (bán kính + margin).
+
+| seed | thuật toán | kết quả | lỗi | hoàn thành (s) | cross_track_max (m) | a max (m/s²) | v max (m/s) | k/c vật cản nhỏ nhất (m) | strict | cũ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 20 | standard | LANDED_AFTER_ROUTE | — | 12.80 | 0.401 | 3.82 | 2.33 | 0.931 | True | FAILED |
+| 20 | enhanced | LANDED_AFTER_ROUTE | — | 12.90 | 0.334 | 3.71 | 2.46 | 0.895 | True | FAILED |
+| 20 | enhanced_clearance | LANDED_AFTER_ROUTE | — | 14.62 | 0.193 | 3.90 | 2.56 | 0.981 | True | FAILED |
+| 21 | standard | LANDED_AFTER_ROUTE | — | 14.11 | 0.256 | 4.03 | 2.67 | 1.040 | True | FAILED |
+| 21 | enhanced | LANDED_AFTER_ROUTE | — | 13.00 | 0.345 | 4.06 | 2.68 | 1.039 | True | FAILED |
+| 21 | enhanced_clearance | LANDED_AFTER_ROUTE | — | 13.89 | 0.446 | 3.78 | 2.34 | 1.040 | True | FAILED |
+| 22 | standard | LANDED_AFTER_ROUTE | — | 15.81 | 0.331 | 3.97 | 2.85 | 0.781 | False | FAILED |
+| 22 | enhanced | LANDED_AFTER_ROUTE | — | 12.99 | 0.434 | 4.08 | 2.58 | 0.971 | True | FAILED |
+| 22 | enhanced_clearance | LANDED_AFTER_ROUTE | — | 16.10 | 0.426 | 3.87 | 2.87 | 0.843 | False | FAILED |
+| 42 | standard | LANDED_AFTER_ROUTE | — | 14.26 | 0.403 | 4.09 | 2.30 | 1.017 | True | FAILED |
+| 42 | enhanced | LANDED_AFTER_ROUTE | — | 12.50 | 0.229 | 3.75 | 2.25 | 0.989 | True | FAILED |
+| 42 | enhanced_clearance | LANDED_AFTER_ROUTE | — | 12.90 | 0.232 | 3.99 | 2.67 | 1.040 | True | FAILED |
+
+**12/12 chuyến LANDED_AFTER_ROUTE, không chuyến nào bị hủy vì biên.** Hai chuyến seed 22 vào vùng đệm 0,85 m dù hoàn thành: standard
+**0.781 m** và `enhanced_clearance` **0.843 m** (`strict = False`). Cổng worker kiểm tra truth với bán kính 0,6 m không margin, nên hai chuyến này
+không bị hủy; đây là vi phạm vùng đệm kế hoạch, không phải va chạm. Lệch ngang lớn nhất 0.446 m (`enhanced_clearance` seed 21), dưới `d_safe` 0,45 m
+ở tất cả chuyến của kịch bản này. Chỉ 4 seed × 3 thuật toán, mỗi cặp bay một lần: không đủ để kết luận thống kê giữa các thuật toán.
+`cylinders_avoidance` không bay lại (đích cách biên 0,15 m < M, xem trên).
