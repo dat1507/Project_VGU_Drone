@@ -124,3 +124,59 @@ Trong phần đã bay: 2 chuyến **Enhanced** ở cylinders_avoidance vào vùn
 vùng đệm (nhỏ nhất 0.868 m); Standard không chuyến nào. Lệch ngang ở cylinders_avoidance lên tới 0.87 m (Enhanced seed 29, Clr seed 26), **vượt d_safe 0,45 m**.
 **O2 chưa được kiểm chứng trọn chuyến trong SITL** cho hai kịch bản này: muốn bay hết đường cần chủ dự án quyết định về biên (ví dụ đường PSO không
 nằm trên biên, hoặc biên bay của worker khác biên lập kế hoạch) — việc này đổi ngưỡng/thiết kế nên không tự làm.
+
+## Biên random8: thu hẹp biên lập kế hoạch (`--bounds-inset`, quyết định của chủ dự án 2026-12-04)
+
+Quyết định: xử lý ở phía lập kế hoạch; **không** nới cổng `Measured vehicle envelope intersects obstacle AABB/bounds` của worker, **không** sửa
+`config/research_worlds.json`. Cờ mới `--bounds-inset M` (e2e, `research_benchmark.py`, `multi_seed_study.py`; mặc định 0 = như cũ): planner,
+chứng nhận và rút gọn dùng biên tâm xe thu hẹp M mét ở mọi phía; `<thuật toán>.json` ghi `bounds` (biên gốc, là biên truyền cho worker),
+`planning_bounds`, `bounds_inset_m`.
+
+### (a) Độ vượt biên đo được ở 24 chuyến hủy
+
+Nguồn: `docs/optimization/data/O2_check_bounds_overshoot.csv` (từ `telemetry.csv` và `measured_track.jsonl` của `runs/ardupilot_O2check_20261204T023400Z_cylinders_avoidance` và
+`runs/ardupilot_O2check_20261204T024343Z_multi_obstacle`). Biên so sánh = hộp của cổng worker: x, y, z trên lấy từ biên manifest
+`[-9.15, -7.15, 1.8] – [9.15, 7.15, 3.2]`, z dưới = `floor_z − 0,5` (như `ardupilot_worker.py`). Giá trị có dấu: > 0 là ra ngoài, < 0 là còn trong (m).
+
+| kịch bản | seed | thuật toán | truth (telemetry) | trục | estimator (telemetry) | measured_track | vượt biên (m) |
+|---|---|---|---|---|---|---|---|
+| cylinders_avoidance | 26 | enhanced | -0.0001 | z | -0.0050 | -0.0050 | 0.000 |
+| cylinders_avoidance | 26 | enhanced_clearance | -0.0032 | z | -0.0150 | -0.0550 | 0.000 |
+| cylinders_avoidance | 26 | standard | -0.0059 | z | -0.0050 | -0.0050 | 0.000 |
+| cylinders_avoidance | 29 | enhanced | -0.0216 | x | -0.0350 | -0.0147 | 0.000 |
+| cylinders_avoidance | 29 | enhanced_clearance | -0.0176 | x | -0.0147 | -0.1871 | 0.000 |
+| cylinders_avoidance | 29 | standard | -0.0002 | z | -0.0050 | -0.0050 | 0.000 |
+| cylinders_avoidance | 30 | enhanced | -0.0026 | z | -0.0050 | -0.0050 | 0.000 |
+| cylinders_avoidance | 30 | enhanced_clearance | -0.0001 | z | -0.0150 | -0.0350 | 0.000 |
+| cylinders_avoidance | 30 | standard | -0.0015 | z | -0.0050 | 0.0050 | 0.005 |
+| cylinders_avoidance | 42 | enhanced | -0.0001 | z | -0.0050 | -0.0050 | 0.000 |
+| cylinders_avoidance | 42 | enhanced_clearance | -0.0002 | z | -0.0050 | -0.0050 | 0.000 |
+| cylinders_avoidance | 42 | standard | -0.0003 | z | -0.0050 | -0.0050 | 0.000 |
+| multi_obstacle | 20 | enhanced | -0.0039 | z | -0.0050 | -0.0650 | 0.000 |
+| multi_obstacle | 20 | enhanced_clearance | -0.0000 | z | -0.0050 | -0.0050 | 0.000 |
+| multi_obstacle | 20 | standard | -0.0006 | z | -0.0050 | -0.0350 | 0.000 |
+| multi_obstacle | 21 | enhanced | -0.0072 | z | -0.0150 | -0.1050 | 0.000 |
+| multi_obstacle | 21 | enhanced_clearance | -0.0018 | z | -0.0150 | -0.0350 | 0.000 |
+| multi_obstacle | 21 | standard | -0.0042 | z | -0.0350 | -0.0350 | 0.000 |
+| multi_obstacle | 22 | enhanced | -0.0001 | z | -0.0150 | -0.1250 | 0.000 |
+| multi_obstacle | 22 | enhanced_clearance | -0.0007 | z | -0.0150 | -0.0950 | 0.000 |
+| multi_obstacle | 22 | standard | -0.0032 | y | -0.0145 | -0.0925 | 0.000 |
+| multi_obstacle | 42 | enhanced | -0.0019 | z | -0.0050 | -0.0250 | 0.000 |
+| multi_obstacle | 42 | enhanced_clearance | -0.0002 | z | -0.0050 | -0.0050 | 0.000 |
+| multi_obstacle | 42 | standard | -0.0027 | z | -0.0050 | -0.0450 | 0.000 |
+
+**Độ vượt biên lớn nhất đo được: 0.005 m** (`measured_track`, cylinders_avoidance seed 30 standard). Giới hạn của phép đo: worker hủy chuyến *trước*
+khi ghi mẫu truth vi phạm (kiểm tra va chạm đứng trước `records.append`), nên `telemetry.csv` không chứa mẫu vượt biên; mẫu truth cuối cùng nằm
+trong biên 0,0000–0,0216 m. Con số trên là cận dưới của độ vượt thật, không phải độ vượt thật.
+
+### (c) Khai báo trước M (ghi trước mọi chuyến bay với biên thu hẹp)
+
+Quy tắc của chủ dự án: M = max(0,25 m; độ vượt biên ở (a) làm tròn lên bội 0,05 m) = max(0,25; 0,05) = **M = 0,25 m**. Không đổi M sau khi thấy kết quả bay.
+
+### Không làm được đúng như viết: cylinders_avoidance với M = 0,25 m
+
+Đích của `cylinders_avoidance` là `(6, 7, 2.5)`, chỉ cách biên y trên `7.15` có 0,15 m < M. Với biên thu hẹp, đích nằm ngoài thể tích lập kế hoạch:
+e2e dừng với `FAILED: ['goal'] intersects inflated obstacle or leaves planner bounds (radius=0.6, margin=0.25)` (có test
+`test_bounds_inset.E2EInsetTests.test_endpoint_inside_inset_band_is_rejected`), planner gọi trực tiếp báo `Invalid bounds/endpoints`. Vì vậy bước (d)
+(chọn lại seed và bay lại) **chưa chạy** cho cả hai kịch bản; dừng để chủ dự án quyết định. `multi_obstacle` (start `(2, 6, 2.5)`, goal `(-5, 0, 2.5)`)
+nằm trong biên thu hẹp và chạy được.
